@@ -4,7 +4,7 @@
 
 **Share code, logs, JSON & scripts in seconds — from the browser or straight from your terminal.**
 
-[![Live Demo](https://img.shields.io/badge/demo-paste.gfonseca.online-8b5cf6?style=for-the-badge&logo=googlechrome&logoColor=white)](https://paste.gfonseca.online)
+[![Live Demo](https://img.shields.io/badge/demo-paste.gfonseca.site-8b5cf6?style=for-the-badge&logo=googlechrome&logoColor=white)](https://paste.gfonseca.site)
 [![Go](https://img.shields.io/badge/Go-1.23+-00ADD8?style=for-the-badge&logo=go&logoColor=white)](https://go.dev/)
 [![Docker](https://img.shields.io/badge/Docker-ready-2496ED?style=for-the-badge&logo=docker&logoColor=white)](data_go/Dockerfile)
 [![License](https://img.shields.io/badge/license-TBD-f472b6?style=for-the-badge)](#license)
@@ -15,7 +15,7 @@
 
 <br>
 
-[🚀 Live Demo](https://paste.gfonseca.online) · [⚡ Quick Start](#-quick-start) · [🖥️ CLI Usage](#-cli--api) · [🐳 Docker](#-docker)
+[🚀 Live Demo](https://paste.gfonseca.site) · [⚡ Quick Start](#-quick-start) · [🖥️ CLI Usage](#-cli--api) · [🐳 Docker](#-docker)
 
 </div>
 
@@ -84,13 +84,13 @@ echo "Hello, world!" | curl --data-binary @- http://localhost:8080/paste
 ```
 
 ```text
-https://paste.gfonseca.online/abc123def4567890
+https://paste.gfonseca.site/abc123def4567890
 ```
 
 ### 3️⃣ Fetch it back
 
 ```bash
-curl -L https://paste.gfonseca.online/abc123def4567890
+curl -L https://paste.gfonseca.site/abc123def4567890
 ```
 
 ---
@@ -100,17 +100,17 @@ curl -L https://paste.gfonseca.online/abc123def4567890
 ### Create (POST)
 
 ```bash
-cat error.log | curl --data-binary @- https://paste.gfonseca.online/paste
+cat error.log | curl --data-binary @- https://paste.gfonseca.site/paste
 ```
 
 ### View
 
 | Action | Command |
 |--------|---------|
-| 🌐 Browser (HTML) | `https://paste.gfonseca.online/{id}` |
-| 📄 Plain text (RAW) | `https://paste.gfonseca.online/{id}/raw` |
-| 📡 cURL | `curl -L https://paste.gfonseca.online/{id}` |
-| 📡 Wget | `wget -qO- https://paste.gfonseca.online/{id}` |
+| 🌐 Browser (HTML) | `https://paste.gfonseca.site/{id}` |
+| 📄 Plain text (RAW) | `https://paste.gfonseca.site/{id}/raw` |
+| 📡 cURL | `curl -L https://paste.gfonseca.site/{id}` |
+| 📡 Wget | `wget -qO- https://paste.gfonseca.site/{id}` |
 
 > 💡 Requests from **cURL** or **Wget** automatically receive raw content — no flags needed.
 
@@ -196,7 +196,7 @@ data_go/
 
 **Guilherme Fonseca**
 
-[![Website](https://img.shields.io/badge/🌐-paste.gfonseca.online-6366f1?style=flat-square)](https://paste.gfonseca.online)
+[![Website](https://img.shields.io/badge/🌐-paste.gfonseca.site-6366f1?style=flat-square)](https://paste.gfonseca.site)
 
 ---
 

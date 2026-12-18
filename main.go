@@ -1,31 +1,34 @@
 package main
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"html/template"
 	"io"
+	"log"
 	"net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
-)
-
-const (
-	dataDir       = "./data"
-	staticDir     = "./static"
-	tplDir        = "./templates"
-	assetVersion  = "20260720e"
+	"syscall"
+	"time"
 )
 
 var errorMessages = map[string]map[int]string{
 	"en": {
-		http.StatusInternalServerError: "Internal server error",
-		http.StatusNotFound:            "Paste not found or expired",
+		http.StatusBadRequest:            "Empty paste",
+		http.StatusRequestEntityTooLarge: "Paste too large (max 10 MB)",
+		http.StatusInternalServerError:   "Internal server error",
+		http.StatusNotFound:              "Paste not found or expired",
 	},
 	"pt": {
-		http.StatusInternalServerError: "Erro interno do servidor",
-		http.StatusNotFound:            "Paste não encontrado ou expirado",
+		http.StatusBadRequest:            "Paste vazio",
+		http.StatusRequestEntityTooLarge: "Paste muito grande (máx. 10 MB)",
+		http.StatusInternalServerError:   "Erro interno do servidor",
+		http.StatusNotFound:              "Paste não encontrado ou expirado",
 	},
 }
 
@@ -45,18 +48,35 @@ var tplView = template.Must(
 	template.New(tplViewName).Funcs(tplFuncs).ParseFiles(filepath.Join(tplDir, tplViewName)),
 )
 
+// pageData carries values shared by every page.
+type pageData struct {
+	BaseURL string
+	Host    string
+}
+
+func newPageData(r *http.Request) pageData {
+	base := baseURL(r)
+	host := base
+	if i := strings.Index(host, "://"); i >= 0 {
+		host = host[i+3:]
+	}
+	return pageData{BaseURL: base, Host: host}
+}
+
 func renderHTML(w http.ResponseWriter, r *http.Request, tpl *template.Template, name string, data any) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := tpl.ExecuteTemplate(w, name, data); err != nil {
-		println("template render error [" + name + "]:", err.Error())
+		log.Printf("template render error [%s]: %v", name, err)
 		httpError(w, r, http.StatusInternalServerError, "Internal server error")
 	}
 }
 
-func randomID() string {
+func randomID() (string, error) {
 	b := make([]byte, 8)
-	_, _ = rand.Read(b)
-	return hex.EncodeToString(b)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
 }
 
 func localeFromRequest(r *http.Request) string {
@@ -68,87 +88,143 @@ func localeFromRequest(r *http.Request) string {
 }
 
 func httpError(w http.ResponseWriter, r *http.Request, status int, fallback string) {
-	locale := localeFromRequest(r)
 	msg := fallback
-	if localized, ok := errorMessages[locale][status]; ok {
+	if localized, ok := errorMessages[localeFromRequest(r)][status]; ok {
 		msg = localized
 	}
 	http.Error(w, msg, status)
 }
 
 // ---------------- CREATE PASTE (POST) ----------------
+
 func pasteHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		w.WriteHeader(http.StatusMethodNotAllowed)
+		w.Header().Set("Allow", http.MethodPost)
+		http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
 		return
 	}
 
-	r.Body = http.MaxBytesReader(w, r.Body, 10<<20) // Limite de 10MB
+	r.Body = http.MaxBytesReader(w, r.Body, maxPasteBytes)
 
 	lang := normalizeLang(r.URL.Query().Get("lang"))
 	if hdr := r.Header.Get("X-Paste-Lang"); hdr != "" {
 		lang = normalizeLang(hdr)
 	}
 
-	id := randomID()
-	file := filepath.Join(dataDir, id+".txt")
-
-	f, err := os.Create(file)
+	id, err := savePaste(r.Body)
 	if err != nil {
-		httpError(w, r, http.StatusInternalServerError, "Internal server error")
+		var tooLarge *http.MaxBytesError
+		switch {
+		case errors.As(err, &tooLarge):
+			httpError(w, r, http.StatusRequestEntityTooLarge, "Paste too large")
+		case errors.Is(err, errEmptyPaste):
+			httpError(w, r, http.StatusBadRequest, "Empty paste")
+		default:
+			log.Printf("save paste: %v", err)
+			httpError(w, r, http.StatusInternalServerError, "Internal server error")
+		}
 		return
 	}
-	defer f.Close()
 
-	_, err = io.Copy(f, r.Body)
-	if err != nil {
-		httpError(w, r, http.StatusInternalServerError, "Internal server error")
-		return
+	if err := savePasteLang(id, lang); err != nil {
+		log.Printf("save lang for %s: %v", id, err)
 	}
-
-	_ = savePasteLang(id, lang)
 
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	w.WriteHeader(http.StatusOK)
-	w.Write([]byte(pasteURL(id, lang)))
+	_, _ = io.WriteString(w, pasteURL(baseURL(r), id, lang))
+}
+
+var errEmptyPaste = errors.New("empty paste")
+
+// savePaste writes the body to a temp file and only moves it into place once
+// it is complete, so failed or oversized uploads never leave partial pastes.
+func savePaste(body io.Reader) (string, error) {
+	tmp, err := os.CreateTemp(dataDir, ".upload-*")
+	if err != nil {
+		return "", err
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName) // no-op after a successful rename
+
+	n, err := io.Copy(tmp, body)
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return "", err
+	}
+	if n == 0 {
+		return "", errEmptyPaste
+	}
+	if err := os.Chmod(tmpName, 0o644); err != nil {
+		return "", err
+	}
+
+	for range 5 {
+		id, err := randomID()
+		if err != nil {
+			return "", err
+		}
+		final := filepath.Join(dataDir, id+".txt")
+		if _, err := os.Stat(final); err == nil {
+			continue // extremely unlikely collision
+		}
+		if err := os.Rename(tmpName, final); err != nil {
+			return "", err
+		}
+		return id, nil
+	}
+	return "", errors.New("could not allocate paste id")
 }
 
 // ---------------- GET PASTE / VIEW ----------------
+
 func getPaste(w http.ResponseWriter, r *http.Request) {
-	path := strings.TrimPrefix(r.URL.Path, "/")
-	
-	// Se for a raiz, mostra o index (criador de pastes)
-	if path == "" {
-		renderHTML(w, r, tplIndex, tplIndexName, nil)
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.Header().Set("Allow", "GET, HEAD")
+		http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
 		return
 	}
 
-	// Detecta se o usuário quer a versão RAW pura
-	// Aceita tanto "/id/raw" quanto comandos de terminal (cURL/Wget)
+	path := strings.TrimPrefix(r.URL.Path, "/")
+
+	if path == "" {
+		renderHTML(w, r, tplIndex, tplIndexName, newPageData(r))
+		return
+	}
+
+	// "/id/raw" or a terminal client (cURL/Wget) gets the raw text.
 	isRaw := strings.HasSuffix(path, "/raw")
 	userAgent := strings.ToLower(r.UserAgent())
 	isTerminal := strings.Contains(userAgent, "curl") || strings.Contains(userAgent, "wget")
 
 	id := strings.TrimSuffix(path, "/raw")
-	file := filepath.Join(dataDir, id+".txt")
-
-	if _, err := os.Stat(file); os.IsNotExist(err) {
+	if !validPasteID(id) {
 		httpError(w, r, http.StatusNotFound, "Paste not found or expired")
 		return
 	}
+	file := filepath.Join(dataDir, id+".txt")
 
-	// Se for terminal ou rota /raw, entrega o texto puro original
 	if isRaw || isTerminal {
+		f, err := os.Open(file)
+		if err != nil {
+			pasteOpenError(w, r, err)
+			return
+		}
+		defer f.Close()
+		st, err := f.Stat()
+		if err != nil {
+			pasteOpenError(w, r, err)
+			return
+		}
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		http.ServeFile(w, r, file)
+		http.ServeContent(w, r, "", st.ModTime(), f)
 		return
 	}
 
-	// Caso contrário, lê o conteúdo e injeta no template de visualização premium
 	contentBytes, err := os.ReadFile(file)
 	if err != nil {
-		httpError(w, r, http.StatusInternalServerError, "Internal server error")
+		pasteOpenError(w, r, err)
 		return
 	}
 
@@ -156,6 +232,7 @@ func getPaste(w http.ResponseWriter, r *http.Request) {
 	lang := resolveLang(r.URL.Query().Get("lang"), loadPasteLang(id), content)
 
 	view := struct {
+		pageData
 		ID          string
 		Content     string
 		ContentHTML template.HTML
@@ -163,10 +240,11 @@ func getPaste(w http.ResponseWriter, r *http.Request) {
 		Lang        string
 		Langs       []string
 	}{
-		ID:      id,
-		Content: content,
-		Lang:    lang,
-		Langs:   []string{"bash", "sql", "python"},
+		pageData: newPageData(r),
+		ID:       id,
+		Content:  content,
+		Lang:     lang,
+		Langs:    []string{"bash", "sql", "python"},
 	}
 
 	// Colored terminal output is independent of the syntax highlighter choice.
@@ -178,10 +256,24 @@ func getPaste(w http.ResponseWriter, r *http.Request) {
 	renderHTML(w, r, tplView, tplViewName, view)
 }
 
+func pasteOpenError(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, os.ErrNotExist) {
+		httpError(w, r, http.StatusNotFound, "Paste not found or expired")
+		return
+	}
+	log.Printf("read paste: %v", err)
+	httpError(w, r, http.StatusInternalServerError, "Internal server error")
+}
+
 // ---------------- STATIC ----------------
+
 func staticHandler() http.Handler {
 	fs := http.FileServer(http.Dir(staticDir))
 	return http.StripPrefix("/static/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "" || strings.HasSuffix(r.URL.Path, "/") {
+			http.NotFound(w, r) // no directory listings
+			return
+		}
 		if strings.HasSuffix(r.URL.Path, ".css") {
 			w.Header().Set("Content-Type", "text/css; charset=utf-8")
 		} else if strings.HasSuffix(r.URL.Path, ".js") {
@@ -192,13 +284,66 @@ func staticHandler() http.Handler {
 	}))
 }
 
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		h.Set("X-Frame-Options", "SAMEORIGIN")
+		next.ServeHTTP(w, r)
+	})
+}
+
+func healthHandler(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	_, _ = io.WriteString(w, "ok\n")
+}
+
+func newMux() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", getPaste)
+	mux.HandleFunc("/paste", pasteHandler)
+	mux.HandleFunc("/healthz", healthHandler)
+	mux.Handle("/static/", staticHandler())
+	return securityHeaders(mux)
+}
+
 func main() {
-	_ = os.MkdirAll(dataDir, 0755)
+	if err := os.MkdirAll(dataDir, 0o755); err != nil {
+		log.Fatalf("create data dir %s: %v", dataDir, err)
+	}
 
-	http.HandleFunc("/", getPaste)
-	http.HandleFunc("/paste", pasteHandler)
-	http.Handle("/static/", staticHandler())
+	srv := &http.Server{
+		Addr:              listenAddr,
+		Handler:           newMux(),
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       2 * time.Minute, // 10 MB uploads on slow links
+		WriteTimeout:      2 * time.Minute,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    64 << 10,
+	}
 
-	println("Servidor escutando na porta :8080")
-	_ = http.ListenAndServe(":8080", nil)
+	go func() {
+		log.Printf("pastebin listening on %s (data: %s, base url: %s)", listenAddr, dataDir, orAuto(baseURLOverride))
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("listen: %v", err)
+		}
+	}()
+
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
+	<-stop
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(ctx); err != nil {
+		log.Printf("shutdown: %v", err)
+	}
+}
+
+func orAuto(s string) string {
+	if s == "" {
+		return "auto (from request)"
+	}
+	return s
 }

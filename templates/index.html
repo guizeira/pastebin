@@ -111,7 +111,7 @@
 
         <div class="cli-hint-box">
           <span class="cli-title" data-i18n="cli.title">Via terminal (POST)</span>
-          <code class="cli-code" data-i18n="cli.example">cat file | curl --data-binary @- 'https://paste.gfonseca.online/paste?lang=bash'</code>
+          <code class="cli-code" data-i18n="cli.example">cat file | curl --data-binary @- '{{.BaseURL}}/paste?lang=bash'</code>
         </div>
       </div>
     </form>
@@ -168,7 +168,7 @@
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
     GFONSECA Pastebin
   </div>
-  <p><span data-i18n="footer.madeWith">Built with Go ·</span> <a href="https://paste.gfonseca.online">paste.gfonseca.online</a></p>
+  <p><span data-i18n="footer.madeWith">Built with Go ·</span> <a href="/">{{.Host}}</a></p>
 </footer>
 
 <div class="toast" id="toast" role="alert"></div>

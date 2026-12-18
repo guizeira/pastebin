@@ -25,7 +25,7 @@
       "btn.generating": "Generating link…",
       "cli.title": "Via terminal (POST)",
       "cli.example":
-        "cat file | curl --data-binary @- 'https://paste.gfonseca.online/paste?lang=bash'",
+        "cat file | curl --data-binary @- '{origin}/paste?lang=bash'",
       "result.title": "Link generated successfully",
       "result.subtitle": "Your content has been saved and is ready to share.",
       "btn.copyLink": "Copy link",
@@ -72,7 +72,7 @@
       "btn.generating": "Gerando link…",
       "cli.title": "Via terminal (POST)",
       "cli.example":
-        "cat arquivo | curl --data-binary @- 'https://paste.gfonseca.online/paste?lang=bash'",
+        "cat arquivo | curl --data-binary @- '{origin}/paste?lang=bash'",
       "result.title": "Link gerado com sucesso",
       "result.subtitle": "Seu conteúdo foi salvo e está pronto para compartilhar.",
       "btn.copyLink": "Copiar link",
@@ -110,14 +110,15 @@
     return nav.startsWith("pt") ? "pt" : "en";
   }
 
+  // Variables available to every message, e.g. {origin} in CLI examples.
+  const defaultVars = { origin: global.location.origin };
+
   function format(key, vars) {
     let text = messages[currentLang][key] || messages.en[key];
     if (!text) return null;
-    if (vars) {
-      Object.entries(vars).forEach(([k, v]) => {
-        text = text.replace(new RegExp(`\\{${k}\\}`, "g"), String(v));
-      });
-    }
+    Object.entries({ ...defaultVars, ...vars }).forEach(([k, v]) => {
+      text = text.replace(new RegExp(`\\{${k}\\}`, "g"), String(v));
+    });
     return text;
   }
 

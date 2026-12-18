@@ -60,7 +60,7 @@ func resolveLang(queryLang, storedLang, content string) string {
 	return defaultLang
 }
 
-func pasteURL(id, lang string) string {
+func pasteURL(base, id, lang string) string {
 	lang = normalizeLang(lang)
-	return "https://paste.gfonseca.online/" + id + "?lang=" + lang + "&fullscreen=1"
+	return strings.TrimRight(base, "/") + "/" + id + "?lang=" + lang + "&fullscreen=1"
 }
