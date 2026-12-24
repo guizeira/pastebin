@@ -10,7 +10,7 @@ import (
 const (
 	staticDir    = "./static"
 	tplDir       = "./templates"
-	assetVersion = "20261224f"
+	assetVersion = "20261224g"
 
 	maxPasteBytes = 10 << 20 // 10 MB
 )

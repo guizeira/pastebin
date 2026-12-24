@@ -99,21 +99,24 @@
       </button>
     </section>
 
-    <section class="panel result" id="resultPanel" tabindex="-1" hidden>
-      <h2 id="resultTitle"></h2>
-      <p class="hint" id="resultText"></p>
-      <input type="text" id="pasteUrl" readonly data-i18n-label="result.link" aria-label="Link">
-      <div class="btn-row">
-        <button type="button" class="btn btn--primary" id="copyBtn" data-i18n="btn.copyLink">Copy link</button>
-        <button type="button" class="btn" id="shareBtn" data-i18n="btn.share" hidden>Share</button>
-        <a class="btn" id="openLink" target="_blank" rel="noopener" data-i18n="btn.view">Open</a>
+    <section class="result" id="resultPanel" tabindex="-1" hidden>
+      <div class="result-top on-brand">
+        <svg class="result-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        <h2 id="resultTitle"></h2>
+        <p id="resultText"></p>
+        <input type="text" id="pasteUrl" readonly data-i18n-label="result.link" aria-label="Link">
+        <button type="button" class="btn btn--light btn--block" id="copyBtn" data-i18n="btn.copyLink">Copy link</button>
       </div>
-      <div class="field">
-        <span class="field-label" data-i18n="result.terminal">Download in the terminal</span>
-        <button type="button" class="command" data-copy><code id="curlCommand"></code></button>
-        <button type="button" class="command" data-copy><code id="wgetCommand"></code></button>
+      <div class="result-more">
+        <div class="btn-row">
+          <a class="btn" id="whatsappLink" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+          <a class="btn" id="emailLink" data-i18n="btn.email">E-mail</a>
+          <a class="btn" id="openLink" target="_blank" rel="noopener" data-i18n="btn.view">Open</a>
+          <button type="button" class="btn" id="shareBtn" data-i18n="btn.share" hidden>Share</button>
+        </div>
+        <button type="button" class="command command--line" data-copy data-i18n-label="result.terminal" aria-label="Copy the terminal command"><code id="curlCommand"></code></button>
+        <button type="button" class="link-btn" id="newBtn" data-i18n="btn.new">New paste</button>
       </div>
-      <button type="button" class="btn btn--block" id="newBtn" data-i18n="btn.new">New paste</button>
     </section>
 
     <section class="panel" id="recentPanel" hidden>

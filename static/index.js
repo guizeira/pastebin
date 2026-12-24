@@ -143,6 +143,11 @@
     if (!created) return;
     $("resultTitle").textContent = t(created.copied ? "result.copied" : "result.title");
     $("resultText").textContent = t(`result.${created.expire}`);
+    $("resultPanel").classList.toggle("result--burn", created.expire === "burn");
+    const message = t(created.expire === "burn" ? "share.burn" : "share.text", { url: created.url });
+    $("whatsappLink").href = `https://wa.me/?text=${encodeURIComponent(message)}`;
+    $("emailLink").href =
+      `mailto:?subject=${encodeURIComponent(t("share.subject"))}&body=${encodeURIComponent(message)}`;
   }
 
   function showResult(show) {
@@ -174,14 +179,12 @@
         return;
       }
       const url = await res.text();
-      const raw = `${url}/raw`;
-      created = { expire, copied: await copyText(url) };
+      created = { url, expire, copied: await copyText(url) };
 
       $("pasteUrl").value = url;
       $("openLink").href = url;
       $("openLink").hidden = expire === "burn";
-      $("curlCommand").textContent = `curl -L '${raw}'`;
-      $("wgetCommand").textContent = `wget -qO- '${raw}'`;
+      $("curlCommand").textContent = `curl ${url}`; // terminals always get the plain text
       updateResult();
       showResult(true);
       $("resultPanel").focus({ preventScroll: true });
