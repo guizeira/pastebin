@@ -8,10 +8,12 @@ import (
 	"html/template"
 	"io"
 	"log"
+	"math"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -23,12 +25,16 @@ var errorMessages = map[string]map[int]string{
 		http.StatusRequestEntityTooLarge: "Paste too large (max 10 MB)",
 		http.StatusInternalServerError:   "Internal server error",
 		http.StatusNotFound:              "Paste not found or expired",
+		http.StatusTooManyRequests:       "Too many pastes, wait a moment",
+		http.StatusInsufficientStorage:   "Storage is full, try again later",
 	},
 	"pt": {
 		http.StatusBadRequest:            "Paste vazio",
 		http.StatusRequestEntityTooLarge: "Paste muito grande (máx. 10 MB)",
 		http.StatusInternalServerError:   "Erro interno do servidor",
 		http.StatusNotFound:              "Paste não encontrado ou expirado",
+		http.StatusTooManyRequests:       "Muitos pastes seguidos, aguarde um pouco",
+		http.StatusInsufficientStorage:   "Armazenamento cheio, tente mais tarde",
 	},
 }
 
@@ -113,6 +119,21 @@ func httpError(w http.ResponseWriter, r *http.Request, status int, fallback stri
 
 // ---------------- CREATE PASTE (POST) ----------------
 
+// limitCreation rejects clients that create too many pastes, before their
+// upload is read.
+func limitCreation(limiter *rateLimiter, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			if ok, wait := limiter.allow(clientIP(r), time.Now()); !ok {
+				w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(wait.Seconds()))))
+				httpError(w, r, http.StatusTooManyRequests, "Too many pastes, wait a moment")
+				return
+			}
+		}
+		next(w, r)
+	}
+}
+
 func pasteHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		methodNotAllowed(w, http.MethodPost)
@@ -148,6 +169,9 @@ func pasteHandler(w http.ResponseWriter, r *http.Request) {
 			httpError(w, r, http.StatusRequestEntityTooLarge, "Paste too large")
 		case errors.Is(err, errEmptyPaste):
 			httpError(w, r, http.StatusBadRequest, "Empty paste")
+		case errors.Is(err, errStorageFull):
+			log.Printf("paste refused: storage limit of %d MB reached", maxStorageMB)
+			httpError(w, r, http.StatusInsufficientStorage, "Storage is full, try again later")
 		default:
 			log.Printf("save paste: %v", err)
 			httpError(w, r, http.StatusInternalServerError, "Internal server error")
@@ -162,7 +186,12 @@ func pasteHandler(w http.ResponseWriter, r *http.Request) {
 	_, _ = io.WriteString(w, pasteURL(baseURL(r), id))
 }
 
-var errEmptyPaste = errors.New("empty paste")
+var (
+	errEmptyPaste  = errors.New("empty paste")
+	errStorageFull = errors.New("storage full")
+)
+
+var quota = &storageQuota{max: int64(maxStorageMB) << 20}
 
 // savePaste writes the body to a temp file and only moves it into place once
 // it is complete, so failed or oversized uploads never leave partial pastes.
@@ -184,6 +213,9 @@ func savePaste(body io.Reader, lang string, meta pasteMeta) (string, error) {
 	}
 	if n == 0 {
 		return "", errEmptyPaste
+	}
+	if !quota.reserve(n) {
+		return "", errStorageFull
 	}
 	if err := os.Chmod(tmpName, 0o644); err != nil {
 		return "", err
@@ -461,7 +493,7 @@ func healthHandler(w http.ResponseWriter, _ *http.Request) {
 func newMux() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", getPaste)
-	mux.HandleFunc("/paste", pasteHandler)
+	mux.HandleFunc("/paste", limitCreation(newRateLimiter(createPerMinute), pasteHandler))
 	mux.HandleFunc("/healthz", healthHandler)
 	mux.Handle("/static/", staticHandler())
 	return securityHeaders(mux)
@@ -473,6 +505,7 @@ func main() {
 	}
 
 	removeLeftovers()
+	quota.rescan()
 	go sweepLoop()
 
 	srv := &http.Server{

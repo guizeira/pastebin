@@ -173,6 +173,7 @@ func sweep(now time.Time) {
 func sweepLoop() {
 	for {
 		sweep(time.Now())
+		quota.rescan()
 		time.Sleep(sweepInterval)
 	}
 }

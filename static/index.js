@@ -171,7 +171,8 @@
     try {
       const res = await fetch(`/paste?lang=${lang}&expire=${expire}`, { method: "POST", body: content });
       if (!res.ok) {
-        showToast(t(res.status === 413 ? "toast.tooLarge" : "toast.error"));
+        const reasons = { 413: "toast.tooLarge", 429: "toast.tooMany", 507: "toast.full" };
+        showToast(t(reasons[res.status] || "toast.error"));
         return;
       }
       const url = await res.text();

@@ -20,6 +20,7 @@ Pastes must never be committed. The default `DATA_DIR`, `./data`, is ignored by 
 |:--|:--|
 | `main.go` | Server, routes, handlers, security headers |
 | `expire.go` | Expiration, metadata, burn, delete token, cleanup |
+| `limits.go` | Client address, rate limit, storage limit |
 | `lang.go` | Supported formats and aliases |
 | `ansi.go` | Terminal colors to safe HTML |
 | `config.go` | Environment variables, `assetVersion`, public URL |
@@ -47,7 +48,8 @@ Each paste is up to three files in `DATA_DIR`: `<id>.txt` (content), `<id>.lang`
 6. **No inline scripts and no third-party resources.** The Content Security Policy blocks them.
 7. **Never log paste content, links or tokens.** Only the hash of the delete token is stored.
 8. **Always escape paste content.** `template.HTML` is only for the output of `ansiToHTML`.
-9. **The `POST /paste` body is only the link.** Scripts depend on it; extra data goes in headers.
+9. **Never trust `X-Forwarded-For` blindly.** Use `clientIP`, which only believes known proxies.
+10. **The `POST /paste` body is only the link.** Scripts depend on it; extra data goes in headers.
 
 ## Common changes
 

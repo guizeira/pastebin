@@ -86,7 +86,6 @@ curl -X DELETE -H 'X-Paste-Delete-Token: <token>' https://paste.gfonseca.site/<i
 - Anyone with the link can read the paste. IDs are random and pages ask search engines not to index them.
 - Content is stored as **plain text** on the server until it is deleted. For very sensitive data, encrypt it before pasting.
 - Pages load no third-party scripts or fonts, and a Content Security Policy enforces it.
-- There is no built-in rate limiting. If you host it publicly, add it in your reverse proxy.
 
 ## Run it yourself
 
@@ -112,6 +111,12 @@ Then open <http://localhost:8080>.
 | `BASE_URL` | taken from the request | Public address used in links. Set it in production |
 | `DATA_DIR` | `./data` | Where pastes are stored |
 | `LISTEN_ADDR` | `:8080` | Address the server listens on |
+| `RATE_LIMIT_PER_MINUTE` | `10` | Pastes each IP address can create per minute. `0` disables it |
+| `MAX_STORAGE_MB` | `2048` | Disk space for all pastes together. `0` disables it |
+
+Over the rate limit, creating a paste returns `429` with `Retry-After`. When storage is full it returns `507`, and existing pastes are kept.
+
+The client address is read from `X-Forwarded-For` only when the request comes from a private network or Cloudflare. If you use another CDN, add its ranges to `trustedProxies` in `limits.go`.
 
 ## Development
 
@@ -123,7 +128,6 @@ The frontend is plain HTML, CSS and JavaScript, with no build step. See [AGENTS.
 
 ## Roadmap
 
-- [ ] Rate limiting
 - [ ] End-to-end encryption
 
 ## License
