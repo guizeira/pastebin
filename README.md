@@ -32,6 +32,7 @@ A **fast, beautiful, zero-friction** pastebin built for developers who live in t
 | 🌍 | **EN / PT** — auto-detects browser language + manual toggle |
 | 🖥️ | **CLI-first** — pipe output directly with `curl` or `wget` |
 | 🎨 | **Syntax highlight** — Prism.js powered viewer |
+| ⏳ | **Expiring links** — 1, 7 or 15 days, or **burn after reading** |
 | 📦 | **10 MB** per paste · **Docker-ready** · **no external DB** |
 
 ---
@@ -103,6 +104,23 @@ curl -L https://paste.gfonseca.site/abc123def4567890
 cat error.log | curl --data-binary @- https://paste.gfonseca.site/paste
 ```
 
+### Expiration
+
+Add `expire` to the URL. Without it, pastes last **7 days**.
+
+| Value | Behavior |
+|:------|:---------|
+| `1d`, `7d`, `15d` | Deleted after 1, 7 or 15 days |
+| `burn` | Deleted the first time it is read, or after 15 days if nobody reads it |
+
+```bash
+cat secret.txt | curl --data-binary @- 'https://paste.gfonseca.site/paste?expire=burn'
+```
+
+- The expiration date is returned in the `X-Paste-Expires` header. Any other `expire` value returns `400`.
+- In the browser, burn pastes ask for confirmation first, so link previews (WhatsApp, Slack, Teams…) do not destroy them. A `curl` or `wget` download destroys them right away.
+- Pastes created before this feature existed do not expire.
+
 ### View
 
 | Action | Command |
@@ -121,6 +139,7 @@ cat error.log | curl --data-binary @- https://paste.gfonseca.site/paste
 | `GET` | `/` | Create interface |
 | `POST` | `/paste` | Create a new paste |
 | `GET` | `/{id}` | View paste (HTML) |
+| `POST` | `/{id}` | Reveal and destroy a burn paste |
 | `GET` | `/{id}/raw` | Plain text content |
 | `GET` | `/static/*` | Static assets |
 
@@ -159,10 +178,12 @@ The app listens on port **8080**.
 ```
 data_go/
 ├── main.go              # HTTP server & handlers
+├── expire.go            # Expiration, burn after reading, cleanup
 ├── Dockerfile           # Containerized build
 ├── templates/
 │   ├── index.html       # Create page
-│   └── view.html        # View page
+│   ├── view.html        # View page
+│   └── notice.html      # Burn confirmation / not found
 ├── static/
 │   ├── style.css        # UI styles
 │   ├── i18n.js          # EN / PT translations
@@ -184,7 +205,7 @@ data_go/
 
 ## 🗺️ Roadmap
 
-- [ ] Automatic paste expiration
+- [x] Automatic paste expiration (1, 7 or 15 days) and burn after reading
 - [ ] Light / dark theme toggle
 - [ ] Auto language detection for syntax highlight
 - [ ] Optional auth for private pastes

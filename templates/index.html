@@ -13,7 +13,6 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="{{asset "/static/style.css"}}">
-  <link rel="stylesheet" href="{{asset "/static/prism.css"}}">
 </head>
 <body data-page="index">
 
@@ -100,6 +99,17 @@
         </div>
       </div>
 
+      <fieldset class="expire-picker">
+        <legend data-i18n="expire.label">Link expires in</legend>
+        <div class="expire-options">
+          <label class="expire-option"><input type="radio" name="expire" value="1d"><span data-i18n="expire.1d">1 day</span></label>
+          <label class="expire-option"><input type="radio" name="expire" value="7d" checked><span data-i18n="expire.7d">7 days</span></label>
+          <label class="expire-option"><input type="radio" name="expire" value="15d"><span data-i18n="expire.15d">15 days</span></label>
+          <label class="expire-option expire-option--burn"><input type="radio" name="expire" value="burn"><span data-i18n="expire.burn">🔥 Burn after reading</span></label>
+        </div>
+        <p class="expire-hint" id="expireHint" aria-live="polite"></p>
+      </fieldset>
+
       <div class="actions-wrapper">
         <button type="submit" id="submitBtn">
           <span class="btn-content">
@@ -111,7 +121,7 @@
 
         <div class="cli-hint-box">
           <span class="cli-title" data-i18n="cli.title">Via terminal (POST)</span>
-          <code class="cli-code" data-i18n="cli.example">cat file | curl --data-binary @- '{{.BaseURL}}/paste?lang=bash'</code>
+          <code class="cli-code" id="cliExample">cat file | curl --data-binary @- '{{.BaseURL}}/paste?lang=bash&amp;expire=7d'</code>
         </div>
       </div>
     </form>
@@ -123,7 +133,7 @@
         </div>
         <div>
           <h3 data-i18n="result.title">Link generated successfully</h3>
-          <p data-i18n="result.subtitle">Your content has been saved and is ready to share.</p>
+          <p id="resultSubtitle"></p>
         </div>
       </div>
 
@@ -152,7 +162,7 @@
           <span class="shell-copy-hint" data-i18n="share.copy">copy</span>
         </div>
 
-        <div class="raw-action-row">
+        <div class="raw-action-row" id="rawActionRow">
           <a id="rawLinkBtn" target="_blank" rel="noopener" class="raw-view-button">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
             <span data-i18n="share.raw">View plain text (RAW)</span>
@@ -174,12 +184,6 @@
 <div class="toast" id="toast" role="alert"></div>
 
 <script src="{{asset "/static/i18n.js"}}"></script>
-<script src="{{asset "/static/prism.js"}}"></script>
-<script src="{{asset "/static/prism-bash.min.js"}}"></script>
-<script src="{{asset "/static/prism-sql.min.js"}}"></script>
-<script src="{{asset "/static/prism-python.min.js"}}"></script>
-<script src="{{asset "/static/prism-go.min.js"}}"></script>
-<script src="{{asset "/static/prism-json.min.js"}}"></script>
 
 <script>
 const form = document.getElementById("pasteForm");
@@ -201,7 +205,39 @@ function setSyntax(syntax) {
     btn.classList.toggle("syntax-btn--active", btn.dataset.syntax === syntax);
   });
   activeTabName.textContent = `new_paste.${syntaxExt[syntax] || "txt"}`;
+  updateOptions();
 }
+
+const EXPIRE_KEY = "pastebin-expire";
+const expireInputs = document.querySelectorAll('input[name="expire"]');
+let createdExpire = null; // option used by the link currently on screen
+
+function selectedExpire() {
+  return form.elements.expire.value;
+}
+
+// Text that depends on the chosen syntax, expiration and UI language.
+function updateOptions() {
+  const expire = selectedExpire();
+  document.getElementById("expireHint").textContent =
+    PastebinI18n.t(expire === "burn" ? "expire.hintBurn" : "expire.hint");
+  document.getElementById("cliExample").textContent =
+    PastebinI18n.t("cli.example", { lang: selectedSyntax, expire });
+  if (createdExpire) {
+    document.getElementById("resultSubtitle").textContent =
+      PastebinI18n.t(`result.${createdExpire}`);
+  }
+}
+
+// Burn is never remembered: it should always be a deliberate choice.
+const savedExpire = localStorage.getItem(EXPIRE_KEY);
+expireInputs.forEach((input) => {
+  if (input.value === savedExpire) input.checked = true;
+  input.addEventListener("change", () => {
+    if (input.value !== "burn") localStorage.setItem(EXPIRE_KEY, input.value);
+    updateOptions();
+  });
+});
 
 syntaxButtons.forEach((btn) => {
   btn.addEventListener("click", () => setSyntax(btn.dataset.syntax));
@@ -248,6 +284,7 @@ textarea.addEventListener("scroll", () => {
 });
 
 PastebinI18n.onChange(() => {
+  updateOptions();
   updateEditorStats();
   submitBtn.innerHTML = getSubmitBtnHTML();
   if (copyBtnText.textContent !== PastebinI18n.t("btn.copied")) {
@@ -277,27 +314,36 @@ document.querySelectorAll(".shell-command-wrapper[data-copy-target]").forEach((e
 
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
-  const content = textarea.value.trim();
-  if (!content) return;
+  const content = textarea.value;
+  if (!content.trim()) return;
+  const expire = selectedExpire();
 
   submitBtn.disabled = true;
   submitBtn.innerHTML = `<span class="btn-content">${PastebinI18n.t("btn.generating")}</span>`;
 
   try {
-    const res = await fetch(`/paste?lang=${encodeURIComponent(selectedSyntax)}`, {
+    const res = await fetch(`/paste?lang=${encodeURIComponent(selectedSyntax)}&expire=${expire}`, {
       method: "POST",
       body: content,
       headers: { "X-Paste-Lang": selectedSyntax },
     });
-    if (!res.ok) throw new Error("fail");
+    if (!res.ok) {
+      showToast(res.status === 413 ? PastebinI18n.t("toast.tooLarge") : PastebinI18n.t("toast.error"));
+      return;
+    }
     const text = await res.text();
+
+    const rawUrl = text.split("?")[0] + "/raw";
 
     const card = document.getElementById("resultCard");
     card.style.display = "block";
     document.getElementById("pasteUrl").value = text;
-    document.getElementById("curlCommand").innerText = `curl -L ${text}`;
-    document.getElementById("wgetCommand").innerText = `wget -qO- ${text}`;
-    document.getElementById("rawLinkBtn").href = text.split("?")[0] + "/raw";
+    document.getElementById("curlCommand").innerText = `curl -L '${rawUrl}'`;
+    document.getElementById("wgetCommand").innerText = `wget -qO- '${rawUrl}'`;
+    document.getElementById("rawLinkBtn").href = rawUrl;
+    document.getElementById("rawActionRow").hidden = expire === "burn";
+    createdExpire = expire;
+    updateOptions();
 
     card.style.animation = "none";
     card.offsetHeight;

@@ -34,6 +34,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html {
   scroll-behavior: smooth;
 }
@@ -464,6 +468,124 @@ code ::selection {
   color: var(--text-subtle);
   font-family: var(--font-mono);
   letter-spacing: 0.02em;
+}
+
+/* Expiration */
+.expire-picker {
+  border: 0;
+  margin: 20px 0 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.expire-picker legend {
+  padding: 0;
+  margin-bottom: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.expire-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.expire-option {
+  position: relative;
+  cursor: pointer;
+}
+
+.expire-option input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.expire-option span {
+  display: block;
+  padding: 10px 16px;
+  border: 1px solid var(--card-border);
+  border-radius: 50px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  transition: color 0.2s, background 0.2s, border-color 0.2s;
+}
+
+.expire-option:hover span { color: var(--text-primary); }
+
+.expire-option input:checked + span {
+  color: #fff;
+  border-color: var(--accent-violet);
+  background: rgba(139, 92, 246, 0.25);
+}
+
+.expire-option--burn input:checked + span {
+  border-color: #f97316;
+  background: rgba(249, 115, 22, 0.22);
+}
+
+.expire-option input:focus-visible + span {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 2px;
+}
+
+.expire-hint {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.meta-chip.meta-chip--burn {
+  color: #fdba74;
+  border-color: rgba(249, 115, 22, 0.35);
+  background: rgba(249, 115, 22, 0.1);
+}
+
+.burn-banner {
+  margin-bottom: 16px;
+  padding: 14px 18px;
+  border: 1px solid rgba(249, 115, 22, 0.35);
+  border-radius: var(--radius-md);
+  background: rgba(249, 115, 22, 0.1);
+  color: #fed7aa;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* Burn confirmation / not found */
+.notice-card {
+  max-width: 520px;
+  margin: 12vh auto 0;
+  padding: 40px 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.notice-icon { font-size: 40px; line-height: 1; }
+
+.notice-card h1 {
+  margin: 20px 0 10px;
+  font-size: 24px;
+  text-wrap: balance;
+}
+
+.notice-card p {
+  margin: 0 0 26px;
+  color: var(--text-muted);
+  line-height: 1.6;
 }
 
 /* Actions */
@@ -905,6 +1027,9 @@ button[type="submit"]:disabled {
 
 .preview-header-left {
   min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
 }
 
 .syntax-switcher-wrap--view {

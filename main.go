@@ -32,6 +32,11 @@ var errorMessages = map[string]map[int]string{
 	},
 }
 
+var invalidExpire = map[string]string{
+	"en": "Invalid expire value (use 1d, 7d, 15d or burn)",
+	"pt": "Valor de expire inválido (use 1d, 7d, 15d ou burn)",
+}
+
 var tplFuncs = template.FuncMap{
 	"asset": func(path string) string { return path + "?v=" + assetVersion },
 }
@@ -39,6 +44,8 @@ var tplFuncs = template.FuncMap{
 const (
 	tplIndexName = "index.html"
 	tplViewName  = "view.html"
+
+	tplNoticeName = "notice.html"
 )
 
 var tplIndex = template.Must(
@@ -46,6 +53,10 @@ var tplIndex = template.Must(
 )
 var tplView = template.Must(
 	template.New(tplViewName).Funcs(tplFuncs).ParseFiles(filepath.Join(tplDir, tplViewName)),
+)
+
+var tplNotice = template.Must(
+	template.New(tplNoticeName).Funcs(tplFuncs).ParseFiles(filepath.Join(tplDir, tplNoticeName)),
 )
 
 // pageData carries values shared by every page.
@@ -99,8 +110,13 @@ func httpError(w http.ResponseWriter, r *http.Request, status int, fallback stri
 
 func pasteHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		w.Header().Set("Allow", http.MethodPost)
-		http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
+		methodNotAllowed(w, http.MethodPost)
+		return
+	}
+
+	meta, ok := parseExpire(r.URL.Query().Get("expire"), time.Now())
+	if !ok {
+		http.Error(w, invalidExpire[localeFromRequest(r)], http.StatusBadRequest)
 		return
 	}
 
@@ -111,7 +127,7 @@ func pasteHandler(w http.ResponseWriter, r *http.Request) {
 		lang = normalizeLang(hdr)
 	}
 
-	id, err := savePaste(r.Body)
+	id, err := savePaste(r.Body, lang, meta)
 	if err != nil {
 		var tooLarge *http.MaxBytesError
 		switch {
@@ -126,11 +142,9 @@ func pasteHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := savePasteLang(id, lang); err != nil {
-		log.Printf("save lang for %s: %v", id, err)
-	}
-
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Paste-Expires", meta.ExpiresAt.Format(time.RFC3339))
 	_, _ = io.WriteString(w, pasteURL(baseURL(r), id, lang))
 }
 
@@ -138,8 +152,9 @@ var errEmptyPaste = errors.New("empty paste")
 
 // savePaste writes the body to a temp file and only moves it into place once
 // it is complete, so failed or oversized uploads never leave partial pastes.
-func savePaste(body io.Reader) (string, error) {
-	tmp, err := os.CreateTemp(dataDir, ".upload-*")
+// Metadata is written first: the paste must never be readable without it.
+func savePaste(body io.Reader, lang string, meta pasteMeta) (string, error) {
+	tmp, err := os.CreateTemp(dataDir, uploadPrefix+"*")
 	if err != nil {
 		return "", err
 	}
@@ -165,11 +180,19 @@ func savePaste(body io.Reader) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		final := filepath.Join(dataDir, id+".txt")
+		final := pasteFilePath(id)
 		if _, err := os.Stat(final); err == nil {
 			continue // extremely unlikely collision
 		}
+		if err := saveMeta(id, meta); err != nil {
+			_ = removePaste(id)
+			return "", err
+		}
+		if err := savePasteLang(id, lang); err != nil {
+			log.Printf("save lang: %v", err)
+		}
 		if err := os.Rename(tmpName, final); err != nil {
+			_ = removePaste(id)
 			return "", err
 		}
 		return id, nil
@@ -179,34 +202,73 @@ func savePaste(body io.Reader) (string, error) {
 
 // ---------------- GET PASTE / VIEW ----------------
 
-func getPaste(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		w.Header().Set("Allow", "GET, HEAD")
-		http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
-		return
-	}
+func methodNotAllowed(w http.ResponseWriter, allow string) {
+	w.Header().Set("Allow", allow)
+	http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
+}
 
+// wantsPlainText reports whether the client is a terminal (cURL/Wget).
+func wantsPlainText(r *http.Request) bool {
+	ua := strings.ToLower(r.UserAgent())
+	return strings.Contains(ua, "curl") || strings.Contains(ua, "wget")
+}
+
+func getPaste(w http.ResponseWriter, r *http.Request) {
+	isRead := r.Method == http.MethodGet || r.Method == http.MethodHead
 	path := strings.TrimPrefix(r.URL.Path, "/")
 
 	if path == "" {
+		if !isRead {
+			methodNotAllowed(w, "GET, HEAD")
+			return
+		}
 		renderHTML(w, r, tplIndex, tplIndexName, newPageData(r))
+		return
+	}
+	if !isRead && r.Method != http.MethodPost {
+		methodNotAllowed(w, "GET, HEAD")
+		return
+	}
+
+	// Pastes are private-by-link and may disappear: never cache or index them.
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+
+	id := strings.TrimSuffix(path, "/raw")
+	if !validPasteID(id) {
+		pasteNotFound(w, r)
+		return
+	}
+	meta, err := loadMeta(id)
+	if err != nil {
+		pasteOpenError(w, r, err)
+		return
+	}
+	if meta.expired(time.Now()) {
+		if err := removePaste(id); err != nil {
+			log.Printf("remove expired paste: %v", err)
+		}
+		pasteNotFound(w, r)
+		return
+	}
+
+	if meta.Burn {
+		getBurnPaste(w, r, id)
+		return
+	}
+	if !isRead {
+		// Reloading a burned paste re-sends the POST: say it is gone.
+		if _, err := os.Stat(pasteFilePath(id)); err != nil {
+			pasteOpenError(w, r, err)
+			return
+		}
+		methodNotAllowed(w, "GET, HEAD")
 		return
 	}
 
 	// "/id/raw" or a terminal client (cURL/Wget) gets the raw text.
-	isRaw := strings.HasSuffix(path, "/raw")
-	userAgent := strings.ToLower(r.UserAgent())
-	isTerminal := strings.Contains(userAgent, "curl") || strings.Contains(userAgent, "wget")
-
-	id := strings.TrimSuffix(path, "/raw")
-	if !validPasteID(id) {
-		httpError(w, r, http.StatusNotFound, "Paste not found or expired")
-		return
-	}
-	file := filepath.Join(dataDir, id+".txt")
-
-	if isRaw || isTerminal {
-		f, err := os.Open(file)
+	if strings.HasSuffix(path, "/raw") || wantsPlainText(r) {
+		f, err := os.Open(pasteFilePath(id))
 		if err != nil {
 			pasteOpenError(w, r, err)
 			return
@@ -222,15 +284,44 @@ func getPaste(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	contentBytes, err := os.ReadFile(file)
+	content, err := os.ReadFile(pasteFilePath(id))
 	if err != nil {
 		pasteOpenError(w, r, err)
 		return
 	}
+	renderPaste(w, r, id, string(content), loadPasteLang(id), meta)
+}
 
-	content := string(contentBytes)
-	lang := resolveLang(r.URL.Query().Get("lang"), loadPasteLang(id), content)
+// getBurnPaste serves a burn-after-reading paste. Only a terminal GET or an
+// explicit POST (the reveal button) consumes it: chat apps and scanners fetch
+// links automatically and would otherwise destroy it before anyone reads it.
+func getBurnPaste(w http.ResponseWriter, r *http.Request, id string) {
+	terminalGet := r.Method == http.MethodGet && wantsPlainText(r)
 
+	if r.Method != http.MethodPost && !terminalGet {
+		if _, err := os.Stat(pasteFilePath(id)); err != nil {
+			pasteOpenError(w, r, err)
+			return
+		}
+		renderNotice(w, r, http.StatusOK, id, true)
+		return
+	}
+
+	lang := loadPasteLang(id) // burning also removes the stored language
+	content, err := burnPaste(id)
+	if err != nil {
+		pasteOpenError(w, r, err)
+		return
+	}
+	if wantsPlainText(r) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = w.Write(content)
+		return
+	}
+	renderPaste(w, r, id, string(content), lang, pasteMeta{Burn: true})
+}
+
+func renderPaste(w http.ResponseWriter, r *http.Request, id, content, storedLang string, meta pasteMeta) {
 	view := struct {
 		pageData
 		ID          string
@@ -239,12 +330,18 @@ func getPaste(w http.ResponseWriter, r *http.Request) {
 		HasANSI     bool
 		Lang        string
 		Langs       []string
+		Burned      bool
+		ExpiresAt   string
 	}{
 		pageData: newPageData(r),
 		ID:       id,
 		Content:  content,
-		Lang:     lang,
+		Lang:     resolveLang(r.URL.Query().Get("lang"), storedLang, content),
 		Langs:    []string{"bash", "sql", "python"},
+		Burned:   meta.Burn,
+	}
+	if !meta.ExpiresAt.IsZero() {
+		view.ExpiresAt = meta.ExpiresAt.Format(time.RFC3339)
 	}
 
 	// Colored terminal output is independent of the syntax highlighter choice.
@@ -256,9 +353,32 @@ func getPaste(w http.ResponseWriter, r *http.Request) {
 	renderHTML(w, r, tplView, tplViewName, view)
 }
 
+// renderNotice shows the burn confirmation (burn) or the "not found" page.
+func renderNotice(w http.ResponseWriter, r *http.Request, status int, id string, burn bool) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	data := struct {
+		pageData
+		ID   string
+		Lang string
+		Burn bool
+	}{newPageData(r), id, r.URL.Query().Get("lang"), burn}
+	if err := tplNotice.ExecuteTemplate(w, tplNoticeName, data); err != nil {
+		log.Printf("template render error [%s]: %v", tplNoticeName, err)
+	}
+}
+
+func pasteNotFound(w http.ResponseWriter, r *http.Request) {
+	if !wantsPlainText(r) && strings.Contains(r.Header.Get("Accept"), "text/html") {
+		renderNotice(w, r, http.StatusNotFound, "", false)
+		return
+	}
+	httpError(w, r, http.StatusNotFound, "Paste not found or expired")
+}
+
 func pasteOpenError(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.Is(err, os.ErrNotExist) {
-		httpError(w, r, http.StatusNotFound, "Paste not found or expired")
+		pasteNotFound(w, r)
 		return
 	}
 	log.Printf("read paste: %v", err)
@@ -312,6 +432,9 @@ func main() {
 	if err := os.MkdirAll(dataDir, 0o755); err != nil {
 		log.Fatalf("create data dir %s: %v", dataDir, err)
 	}
+
+	removeLeftovers()
+	go sweepLoop()
 
 	srv := &http.Server{
 		Addr:              listenAddr,

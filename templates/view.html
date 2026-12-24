@@ -47,6 +47,8 @@
     <span class="meta-chip" id="sizeChip">—</span>
   </div>
 
+  {{if .Burned}}<div class="burn-banner" role="alert" data-i18n="view.burned">This paste has been destroyed on the server. Copy what you need now: it cannot be opened again.</div>{{end}}
+
   <main>
     <div class="preview-window-card" id="previewCard">
       <div class="preview-header">
@@ -56,14 +58,16 @@
             <span class="control-dot yellow"></span>
             <span class="control-dot green"></span>
           </div>
+          {{if .Burned}}<span class="meta-chip meta-chip--burn" data-i18n="view.burnedChip">🔥 Destroyed</span>
+          {{else if .ExpiresAt}}<span class="meta-chip" id="expireChip" data-expires="{{.ExpiresAt}}"></span>{{end}}
         </div>
 
         <div class="syntax-switcher-wrap syntax-switcher-wrap--view">
-          <div class="syntax-switcher" role="group" aria-label="Syntax">
+          {{if not .Burned}}<div class="syntax-switcher" role="group" aria-label="Syntax">
             {{range .Langs}}
             <a href="/{{$.ID}}?lang={{.}}&amp;fullscreen=1" class="syntax-btn{{if eq . $.Lang}} syntax-btn--active{{end}}">{{.}}</a>
             {{end}}
-          </div>
+          </div>{{end}}
         </div>
 
         <div class="view-actions-wrapper">
@@ -76,10 +80,10 @@
             <svg id="fullscreenIconExit" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true" hidden><path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="M14 10l7-7"/><path d="M3 21l7-7"/></svg>
             <span id="fullscreenText">Tela cheia</span>
           </button>
-          <a href="/{{.ID}}/raw" target="_blank" rel="noopener" class="raw-view-button">
+          {{if not .Burned}}<a href="/{{.ID}}/raw" target="_blank" rel="noopener" class="raw-view-button">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
             <span data-i18n="btn.raw">Plain text (RAW)</span>
-          </a>
+          </a>{{end}}
           <button type="button" id="copyCodeBtn">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
             <span id="copyCodeText" data-i18n="btn.copyCode">Copy code</span>
@@ -94,7 +98,8 @@
       {{end}}
     </div>
 
-    <textarea id="hiddenCodeBox" hidden>{{.Content}}</textarea>
+    <textarea id="hiddenCodeBox" hidden>
+{{.Content}}</textarea>
   </main>
 </div>
 
@@ -193,7 +198,25 @@ function updateSizeChip() {
   });
 }
 
+const expireChip = document.getElementById("expireChip");
+
+function updateExpireChip() {
+  if (!expireChip) return;
+  const expires = new Date(expireChip.dataset.expires);
+  const minutes = Math.max(0, Math.round((expires - Date.now()) / 60000));
+  const locale = PastebinI18n.numberLocale();
+  const rel = new Intl.RelativeTimeFormat(locale);
+  const when =
+    minutes >= 2880 ? rel.format(Math.round(minutes / 1440), "day")
+    : minutes >= 120 ? rel.format(Math.round(minutes / 60), "hour")
+    : rel.format(minutes, "minute");
+  expireChip.textContent = PastebinI18n.t("view.expires", { when });
+  expireChip.title = expires.toLocaleString(locale);
+}
+setInterval(updateExpireChip, 60000);
+
 PastebinI18n.onChange(() => {
+  updateExpireChip();
   updateSizeChip();
   updateFullscreenUI();
   if (copyCodeText.textContent !== PastebinI18n.t("btn.copied")) {
