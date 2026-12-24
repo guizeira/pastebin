@@ -144,10 +144,6 @@
     $("resultTitle").textContent = t(created.copied ? "result.copied" : "result.title");
     $("resultText").textContent = t(`result.${created.expire}`);
     $("resultPanel").classList.toggle("result--burn", created.expire === "burn");
-    const message = t(created.expire === "burn" ? "share.burn" : "share.text", { url: created.url });
-    $("whatsappLink").href = `https://wa.me/?text=${encodeURIComponent(message)}`;
-    $("emailLink").href =
-      `mailto:?subject=${encodeURIComponent(t("share.subject"))}&body=${encodeURIComponent(message)}`;
   }
 
   function showResult(show) {
@@ -179,11 +175,9 @@
         return;
       }
       const url = await res.text();
-      created = { url, expire, copied: await copyText(url) };
+      created = { expire, copied: await copyText(url) };
 
       $("pasteUrl").value = url;
-      $("openLink").href = url;
-      $("openLink").hidden = expire === "burn";
       $("curlCommand").textContent = `curl ${url}`; // terminals always get the plain text
       updateResult();
       showResult(true);
@@ -207,12 +201,9 @@
 
   $("copyBtn").addEventListener("click", () => copyWithToast($("pasteUrl").value));
   $("pasteUrl").addEventListener("focus", (e) => e.target.select());
-  if (navigator.share) {
-    $("shareBtn").hidden = false;
-    $("shareBtn").addEventListener("click", () => {
-      navigator.share({ url: $("pasteUrl").value }).catch(() => {});
-    });
-  }
+  document.querySelectorAll("[data-copy-from]").forEach((el) => {
+    el.addEventListener("click", () => copyWithToast($(el.dataset.copyFrom).textContent));
+  });
   document.querySelectorAll("[data-copy]").forEach((el) => {
     el.addEventListener("click", () => copyWithToast(el.textContent));
   });
