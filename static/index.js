@@ -35,7 +35,10 @@
 
   function setContent(text, lang) {
     textarea.value = text;
-    if (lang) syntax.value = lang;
+    if (lang) {
+      syntax.value = lang;
+      syntax.dispatchEvent(new Event("change"));
+    }
     textarea.scrollTop = 0;
     updateEditor();
     updateOptions();
