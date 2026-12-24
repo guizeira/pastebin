@@ -660,6 +660,54 @@ legend { padding: 0; margin-bottom: 8px; }
 .site-footer > a:last-child { color: var(--muted); }
 .site-footer > a:last-child:hover { color: var(--text); }
 
+/* ---------- scroll animations (classes added by reveal.js) ---------- */
+
+[data-page="index"] main { overflow-x: clip; }
+
+.reveal { opacity: 0; }
+.reveal.in {
+  opacity: 1;
+  animation: rise .75s var(--delay, 0ms) backwards cubic-bezier(.2, .75, .25, 1);
+}
+.reveal--from-left.in { animation-name: from-left; }
+.reveal--from-right.in { animation-name: from-right; }
+.reveal--fade.in { animation-name: fade; }
+.reveal--pop.in { animation-name: pop; }
+.reveal--print.in { animation: print 1.5s backwards steps(9, end); }
+
+@keyframes rise { from { opacity: 0; transform: translateY(44px); } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes from-left { from { opacity: 0; transform: translateX(-56px); } }
+@keyframes from-right { from { opacity: 0; transform: translateX(56px); } }
+@keyframes pop { from { opacity: 0; transform: translateY(30px) scale(.9); } }
+@keyframes print { from { clip-path: inset(0 0 92% 0); } to { clip-path: inset(0); } }
+
+/* The lines of the code sample light up after it arrives. */
+.reveal--from-right.in .on {
+  background: linear-gradient(var(--accent-soft), var(--accent-soft)) no-repeat;
+  animation: sweep .6s .65s backwards ease-out;
+}
+@keyframes sweep { from { background-size: 0 100%; } to { background-size: 100% 100%; } }
+
+/* Color bands open up to the edges, tied to the scroll position. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .band, .closing {
+      animation: band-open linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 70%;
+    }
+  }
+}
+@keyframes band-open {
+  from { clip-path: inset(0 7% round 48px); }
+  to { clip-path: inset(0 0 round 0); }
+}
+
+@media print {
+  .reveal { opacity: 1; }
+}
+
 /* ---------- view page ---------- */
 
 [data-page="view"] { height: 100vh; height: 100dvh; }

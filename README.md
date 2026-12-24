@@ -192,6 +192,7 @@ data_go/
 │   ├── fonts/           # Self-hosted fonts
 │   ├── og.png           # Link preview image
 │   ├── index.js         # Create page
+│   ├── reveal.js        # Home page scroll animations
 │   ├── view.js          # View page
 │   ├── common.js        # Shared helpers
 │   ├── theme.js         # Light / dark
