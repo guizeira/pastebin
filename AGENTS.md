@@ -31,6 +31,8 @@ Set `DATA_DIR` when running locally. The default, `./data`, is inside the reposi
 
 Go standard library only, no frontend framework or build step. Keep it that way unless asked otherwise.
 
+The project is MIT licensed. When bundling third-party code or fonts, add their license text to `licenses/` and mention it in the README.
+
 `static/ansi.js`, `static/style.css_bk` and `templates/index.html_bk` are leftovers that nothing uses. Do not edit them expecting an effect.
 
 ## Storage

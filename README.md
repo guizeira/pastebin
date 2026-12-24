@@ -125,7 +125,12 @@ The frontend is plain HTML, CSS and JavaScript, with no build step. See [AGENTS.
 
 - [ ] Rate limiting
 - [ ] End-to-end encryption
-- [ ] Choose a license. Until then, no license is granted
+
+## License
+
+[MIT](LICENSE). You can use, change and sell it, as long as you keep the copyright notice.
+
+Bundled third-party work keeps its own license, in [licenses/](licenses): [Prism](https://prismjs.com) (MIT), [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) and [Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans) (SIL Open Font License 1.1).
 
 ---
 
