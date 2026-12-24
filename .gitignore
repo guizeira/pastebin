@@ -1,0 +1,8 @@
+# Pastes created when running locally: never commit them
+/data/
+
+# Compiled binary
+/pastebin
+
+.env
+*_bk

@@ -12,7 +12,7 @@ docker build -t pastebin .            # also runs the tests
 
 Run from the repository root: templates and static files are read from disk. Restart after editing a template; files in `static/` are read on each request.
 
-Set `DATA_DIR` when running locally. The default, `./data`, is inside the repository, and pastes must never be committed.
+Pastes must never be committed. The default `DATA_DIR`, `./data`, is ignored by git; prefer a folder outside the repository.
 
 ## Layout
 
@@ -32,8 +32,6 @@ Set `DATA_DIR` when running locally. The default, `./data`, is inside the reposi
 Go standard library only, no frontend framework or build step. Keep it that way unless asked otherwise.
 
 The project is MIT licensed. When bundling third-party code or fonts, add their license text to `licenses/` and mention it in the README.
-
-`static/ansi.js`, `static/style.css_bk` and `templates/index.html_bk` are leftovers that nothing uses. Do not edit them expecting an effect.
 
 ## Storage
 
