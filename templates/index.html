@@ -2,23 +2,41 @@
 <html lang="en">
 <head>
   {{template "head" .}}
-  <title>GFONSECA Pastebin</title>
-  <meta name="description" content="Paste, share, and view code, JSON, and logs in seconds.">
+  <title>GFONSECA Pastebin: links that expire</title>
+  <meta name="description" content="Share logs, code or a password with a link that is deleted on time or right after it is read. No sign-up.">
+  <link rel="canonical" href="{{.BaseURL}}/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="{{.BaseURL}}/">
+  <meta property="og:title" content="GFONSECA Pastebin">
+  <meta property="og:description" content="Share logs, code or a password with a link that is deleted on time or right after it is read.">
+  <meta property="og:image" content="{{.BaseURL}}{{asset "/static/og.png"}}">
+  <meta name="twitter:card" content="summary_large_image">
 </head>
 <body data-page="index">
 
-<header class="topbar">
-  {{template "brand" .}}
-  {{template "prefs" .}}
-</header>
+<div class="hero">
+  <header class="topbar">
+    {{template "brand" .}}
+    <nav class="site-nav" data-i18n-label="nav.label" aria-label="Sections">
+      <a href="#burn" data-i18n="expire.burn">Burn after reading</a>
+      <a href="#terminal" data-i18n="nav.terminal">Terminal</a>
+      <a href="#faq" data-i18n="nav.faq">Questions</a>
+    </nav>
+    {{template "prefs" .}}
+  </header>
+  <div class="hero-text">
+    <h1 data-i18n="hero.title">Links that disappear on time.</h1>
+    <p data-i18n="hero.text">Paste logs, code or a password, choose how long it lasts and send the link. When time is up, or as soon as someone reads it, the content is deleted.</p>
+  </div>
+</div>
 
-<main class="workspace">
-  <h1 class="sr-only">GFONSECA Pastebin</h1>
+<main>
+<div class="workspace" id="create">
 
   <form id="pasteForm" class="editor">
     <div class="editor-body">
       <pre class="gutter" id="lineGutter" aria-hidden="true">1</pre>
-      <textarea id="content" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off" autofocus
+      <textarea id="content" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off"
         data-i18n-label="editor.label" data-i18n-placeholder="editor.placeholder" aria-label="Paste content" placeholder="Paste or type here, or drop a file"></textarea>
       <div class="drop-hint" data-i18n="editor.drop">Drop the file to load it</div>
     </div>
@@ -56,7 +74,7 @@
         <p class="hint" id="expireHint" aria-live="polite"></p>
       </fieldset>
 
-      <button type="submit" form="pasteForm" class="btn btn--primary btn--block" id="submitBtn" disabled>
+      <button type="submit" form="pasteForm" class="btn btn--primary btn--block" id="submitBtn">
         <span id="submitText" data-i18n="btn.create">Create link</span>
         <kbd>Ctrl ↵</kbd>
       </button>
@@ -84,13 +102,75 @@
       <p class="hint" data-i18n="recent.hint">Listed only in this browser.</p>
       <ul class="recent" id="recentList"></ul>
     </section>
-
-    <section class="panel" id="cliPanel">
-      <h2 data-i18n="cli.title">From the terminal</h2>
-      <button type="button" class="command" data-copy><code id="cliExample">cat file | curl --data-binary @- '{{.BaseURL}}/paste?expire=7d'</code></button>
-    </section>
   </aside>
+</div>
+
+<section class="story" id="burn">
+  <div class="story-text">
+    <h2 data-i18n="burnInfo.title">A password sent in chat stays there forever. Here it does not.</h2>
+    <p data-i18n="burnInfo.text">Choose “Burn after reading” and the content is deleted from the server the first time it is opened.</p>
+    <ul>
+      <li data-i18n="burnInfo.preview">WhatsApp, Slack and Teams previews do not burn the link: a person has to confirm.</li>
+      <li data-i18n="burnInfo.status">Your links list shows when it has been read.</li>
+      <li data-i18n="burnInfo.delete">Sent it to the wrong person? Delete it before it is opened.</li>
+    </ul>
+  </div>
+  <div class="demo demo--burn" aria-hidden="true">
+    <strong data-i18n="burn.title">This paste can only be read once</strong>
+    <p data-i18n="burn.text">Opening it permanently deletes it from the server.</p>
+    <span class="btn btn--burn" data-i18n="burn.reveal">Reveal and destroy</span>
+  </div>
+</section>
+
+<section class="story story--flip" id="terminal">
+  <div class="story-text">
+    <h2 data-i18n="cliInfo.title">From the server to your colleague in one command.</h2>
+    <p data-i18n="cliInfo.text">Nothing to install: if the machine has curl, it can create a link. Terminal colors are kept.</p>
+    <button type="button" class="command" data-copy><code id="cliExample">cat file | curl --data-binary @- '{{.BaseURL}}/paste?expire=7d'</code></button>
+    <p class="hint" data-i18n="cliInfo.copy">Click to copy. It follows the options chosen above.</p>
+  </div>
+  <pre class="demo demo--term" aria-hidden="true"><b>$</b> journalctl -u nginx -n 200 \
+    | curl --data-binary @- \
+    '{{.BaseURL}}/paste?expire=1d'
+<i>{{.BaseURL}}/4f1c09ab72de5836</i>
+
+<b>$</b> curl {{.BaseURL}}/4f1c09ab72de5836
+<em>[error]</em> connect() failed (111: Connection refused)
+<b>$</b> <span class="cursor"></span></pre>
+</section>
+
+<section class="story" id="reader">
+  <div class="story-text">
+    <h2 data-i18n="readInfo.title">Point straight at the line that matters.</h2>
+    <p data-i18n="readInfo.text">Click a line number and the link opens on it, highlighted. The format is detected for you, from YAML and Nginx to SQL and diff.</p>
+    <p class="hint" data-i18n="readInfo.more">Readers can also copy, download or edit a copy.</p>
+  </div>
+  <div class="demo demo--code" aria-hidden="true">
+    <span class="demo-url">…/4f1c09ab72de5836<b>#L3-L4</b></span>
+    <pre><span><i>1</i><u>upstream</u> app {</span><span><i>2</i>  <u>keepalive</u> 32;</span><span class="on"><i>3</i>  <u>server</u> 10.0.0.12:8080;</span><span class="on"><i>4</i>  <u>server</u> 10.0.0.13:8081;</span><span><i>5</i>}</span></pre>
+  </div>
+</section>
+
+<section class="faq" id="faq">
+  <h2 data-i18n="faq.title">Good to know</h2>
+  <div class="faq-list">
+    <details open><summary data-i18n="faq.accountQ">Do I need an account?</summary><p data-i18n="faq.accountA">No. Paste, choose how long it lasts and send the link. Your links list is stored only in your browser.</p></details>
+    <details><summary data-i18n="faq.whoQ">Who can see what I paste?</summary><p data-i18n="faq.whoA">Anyone who has the link. The address is random and search engines are told not to index it.</p></details>
+    <details><summary data-i18n="faq.cryptoQ">Is the content encrypted?</summary><p data-i18n="faq.cryptoA">It travels over HTTPS and is stored as plain text on the server until it is deleted. If that is not enough for your case, encrypt it before pasting.</p></details>
+    <details><summary data-i18n="faq.limitQ">What are the limits?</summary><p data-i18n="faq.limitA">Text of up to 10 MB per paste, lasting 1, 7 or 15 days. A burn paste nobody opens is deleted after 15 days.</p></details>
+  </div>
+</section>
+
+<section class="closing">
+  <h2 data-i18n="closing.title">Got something to send?</h2>
+  <a class="btn btn--light" href="#create" id="closingBtn" data-i18n="btn.create">Create link</a>
+</section>
 </main>
+
+<footer class="site-footer">
+  {{template "brand" .}}
+  <a href="https://github.com/guizeira/pastebin" rel="noopener" data-i18n="footer.source">Source code on GitHub</a>
+</footer>
 
 {{template "scripts" .}}
 <script src="{{asset "/static/index.js"}}"></script>

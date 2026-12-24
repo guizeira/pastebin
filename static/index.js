@@ -30,7 +30,7 @@
     gutter.scrollTop = textarea.scrollTop;
     $("stats").textContent = formatStats(text);
     $("clearBtn").hidden = !text;
-    submitBtn.disabled = busy || !text.trim();
+    submitBtn.disabled = busy;
   }
 
   function setContent(text, lang) {
@@ -145,13 +145,17 @@
   function showResult(show) {
     $("resultPanel").hidden = !show;
     $("optionsPanel").hidden = show;
-    $("cliPanel").hidden = show;
   }
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const content = textarea.value;
-    if (busy || !content.trim()) return;
+    if (busy) return;
+    if (!content.trim()) {
+      showToast(t("toast.empty"));
+      textarea.focus();
+      return;
+    }
     if (new Blob([content]).size > MAX_BYTES) return showToast(t("toast.tooLarge"));
 
     const expire = selectedExpire();
@@ -329,5 +333,13 @@
   updateOptions();
   renderRecent();
   checkBurned();
+  // Not on phones, where focusing would open the keyboard over the page.
+  if (!location.hash && matchMedia("(min-width: 901px)").matches) textarea.focus({ preventScroll: true });
+  $("closingBtn").addEventListener("click", (e) => {
+    e.preventDefault();
+    if (created) $("newBtn").click();
+    $("create").scrollIntoView();
+    textarea.focus({ preventScroll: true });
+  });
   addEventListener("focus", checkBurned);
 })();

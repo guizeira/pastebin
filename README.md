@@ -190,6 +190,7 @@ data_go/
 ├── static/
 │   ├── style.css        # UI styles
 │   ├── fonts/           # Self-hosted fonts
+│   ├── og.png           # Link preview image
 │   ├── index.js         # Create page
 │   ├── view.js          # View page
 │   ├── common.js        # Shared helpers
