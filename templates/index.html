@@ -14,19 +14,38 @@
 </head>
 <body data-page="index">
 
-<div class="hero">
-  <header class="topbar">
-    {{template "brand" .}}
-    <nav class="site-nav" data-i18n-label="nav.label" aria-label="Sections">
-      <a href="#burn" data-i18n="expire.burn">Burn after reading</a>
-      <a href="#terminal" data-i18n="nav.terminal">Terminal</a>
-      <a href="#faq" data-i18n="nav.faq">Questions</a>
-    </nav>
-    {{template "prefs" .}}
-  </header>
-  <div class="hero-text">
-    <h1 data-i18n="hero.title">Links that disappear on time.</h1>
-    <p data-i18n="hero.text">Paste logs, code or a password, choose how long it lasts and send the link. When time is up, or as soon as someone reads it, the content is deleted.</p>
+<header class="topbar site-bar on-brand">
+  {{template "brand" .}}
+  <nav class="site-nav" data-i18n-label="nav.label" aria-label="Sections">
+    <a href="#uses" data-i18n="nav.uses">When to use</a>
+    <a href="#burn" data-i18n="expire.burn">Burn after reading</a>
+    <a href="#terminal" data-i18n="nav.terminal">Terminal</a>
+    <a href="#faq" data-i18n="nav.faq">Questions</a>
+  </nav>
+  {{template "prefs" .}}
+  <a class="btn btn--light site-cta" href="#create" data-create data-i18n="btn.create">Create link</a>
+</header>
+
+<div class="hero on-brand">
+  <div class="hero-inner">
+    <div class="hero-text">
+      <h1 data-i18n="hero.title">Links that disappear on time.</h1>
+      <p data-i18n="hero.text">Paste logs, code or a password, choose how long it lasts and send the link. When time is up, or as soon as someone reads it, the content is deleted.</p>
+      <ul class="hero-facts">
+        <li data-i18n="hero.free">Free</li>
+        <li data-i18n="hero.noAccount">No sign-up</li>
+        <li data-i18n="hero.source">Code on GitHub</li>
+      </ul>
+    </div>
+    <div class="chat" aria-hidden="true">
+      <p class="msg msg--in" data-i18n="chat.ask">Can you send me the database password?</p>
+      <div class="msg msg--out">
+        <span data-i18n="chat.reply">Here. It opens only once:</span>
+        <span class="msg-link">{{.Host}}/9be2…</span>
+      </div>
+      <p class="msg msg--in msg--late" data-i18n="chat.thanks">Got it, thanks!</p>
+      <p class="chat-status"><span data-i18n="recent.read">Read and destroyed</span></p>
+    </div>
   </div>
 </div>
 
@@ -105,9 +124,37 @@
   </aside>
 </div>
 
+<section class="uses" id="uses">
+  <h2 data-i18n="uses.title">What do you need to send?</h2>
+  <p class="uses-lead" data-i18n="uses.text">Pick one and the editor is set up for you.</p>
+  <div class="uses-list">
+    <button type="button" data-use-expire="burn" data-use-syntax="text">
+      <strong data-i18n="uses.password">A password or key</strong>
+      <span data-i18n="uses.passwordText">Read once, then gone.</span>
+      <em data-i18n="expire.burn">Burn after reading</em>
+    </button>
+    <button type="button" data-use-expire="7d" data-use-syntax="auto">
+      <strong data-i18n="uses.log">An error log</strong>
+      <span data-i18n="uses.logText">Point support to the exact line.</span>
+      <em data-i18n="expire.7d">7 days</em>
+    </button>
+    <button type="button" data-use-expire="15d" data-use-syntax="auto">
+      <strong data-i18n="uses.config">A config or query to review</strong>
+      <span data-i18n="uses.configText">With colors, and a copy anyone can edit.</span>
+      <em data-i18n="expire.15d">15 days</em>
+    </button>
+    <button type="button" data-use-expire="1d" data-use-syntax="auto">
+      <strong data-i18n="uses.quick">Something just for today</strong>
+      <span data-i18n="uses.quickText">From one computer to another, without leaving it around.</span>
+      <em data-i18n="expire.1d">1 day</em>
+    </button>
+  </div>
+</section>
+
+<div class="band band--burn">
 <section class="story" id="burn">
   <div class="story-text">
-    <h2 data-i18n="burnInfo.title">A password sent in chat stays there forever. Here it does not.</h2>
+    <h2 data-i18n="burnInfo.title">A password sent in chat stays in the history. Here it does not.</h2>
     <p data-i18n="burnInfo.text">Choose “Burn after reading” and the content is deleted from the server the first time it is opened.</p>
     <ul>
       <li data-i18n="burnInfo.preview">WhatsApp, Slack and Teams previews do not burn the link: a person has to confirm.</li>
@@ -121,7 +168,24 @@
     <span class="btn btn--burn" data-i18n="burn.reveal">Reveal and destroy</span>
   </div>
 </section>
+</div>
 
+<section class="compare" id="compare">
+  <h2 data-i18n="cmp.title">Why not just paste it in the chat?</h2>
+  <div class="compare-scroll">
+  <table>
+    <thead><tr><td></td><th scope="col" data-i18n="cmp.chat">Regular chat message</th><th scope="col" class="us">GFONSECA Pastebin</th></tr></thead>
+    <tbody>
+      <tr><th scope="row" data-i18n="cmp.where">Where it stays</th><td data-i18n="cmp.whereChat">In the conversation history</td><td class="us" data-i18n="cmp.whereUs">On the server, only until it expires or is read</td></tr>
+      <tr><th scope="row" data-i18n="cmp.who">Who can read it later</th><td data-i18n="cmp.whoChat">Anyone with access to the conversation</td><td class="us" data-i18n="cmp.whoUs">Nobody, once it is deleted</td></tr>
+      <tr><th scope="row" data-i18n="cmp.code">Code and logs</th><td data-i18n="cmp.codeChat">Often lose colors and alignment</td><td class="us" data-i18n="cmp.codeUs">Colors, line numbers and a link to each line</td></tr>
+      <tr><th scope="row" data-i18n="cmp.undo">Sent it by mistake</th><td data-i18n="cmp.undoChat">Depends on the app</td><td class="us" data-i18n="cmp.undoUs">Delete it in your links list</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<div class="band band--dark" data-theme="dark">
 <section class="story story--flip" id="terminal">
   <div class="story-text">
     <h2 data-i18n="cliInfo.title">From the server to your colleague in one command.</h2>
@@ -138,6 +202,7 @@
 <em>[error]</em> connect() failed (111: Connection refused)
 <b>$</b> <span class="cursor"></span></pre>
 </section>
+</div>
 
 <section class="story" id="reader">
   <div class="story-text">
@@ -161,9 +226,10 @@
   </div>
 </section>
 
-<section class="closing">
-  <h2 data-i18n="closing.title">Got something to send?</h2>
-  <a class="btn btn--light" href="#create" id="closingBtn" data-i18n="btn.create">Create link</a>
+<section class="closing on-brand">
+  <h2 data-i18n="closing.title">Send it now. Let it disappear later.</h2>
+  <a class="btn btn--light" href="#create" id="closingBtn" data-create data-i18n="btn.create">Create link</a>
+  <p data-i18n="closing.text">Free and no sign-up.</p>
 </section>
 </main>
 

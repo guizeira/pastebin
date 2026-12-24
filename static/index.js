@@ -338,11 +338,24 @@
   checkBurned();
   // Not on phones, where focusing would open the keyboard over the page.
   if (!location.hash && matchMedia("(min-width: 901px)").matches) textarea.focus({ preventScroll: true });
-  $("closingBtn").addEventListener("click", (e) => {
-    e.preventDefault();
+
+  function goToEditor() {
     if (created) $("newBtn").click();
     $("create").scrollIntoView();
     textarea.focus({ preventScroll: true });
+  }
+  document.querySelectorAll("[data-create]").forEach((el) => {
+    el.addEventListener("click", (e) => { e.preventDefault(); goToEditor(); });
+  });
+  document.querySelectorAll("[data-use-expire]").forEach((el) => {
+    el.addEventListener("click", () => {
+      goToEditor();
+      const radio = document.querySelector(`input[name="expire"][value="${el.dataset.useExpire}"]`);
+      radio.checked = true;
+      syntax.value = el.dataset.useSyntax;
+      syntax.dispatchEvent(new Event("change"));
+      showToast(t("uses.ready"));
+    });
   });
   addEventListener("focus", checkBurned);
 })();
