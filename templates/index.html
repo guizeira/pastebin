@@ -1,375 +1,98 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
+  {{template "head" .}}
   <title>GFONSECA Pastebin</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Paste, share, and view code, JSON, and logs in seconds.">
-  <meta name="theme-color" content="#0a0910">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect fill='%237c3aed' rx='8' width='32' height='32'/><path fill='white' d='M10 9l4 4-4 4v-3H6v-2h4V9zm12 0v3h4v2h-4v3l-4-4 4-4z'/></svg>">
-
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-
-  <link rel="stylesheet" href="{{asset "/static/style.css"}}">
 </head>
 <body data-page="index">
 
-<div class="lang-switcher" role="group" aria-label="Language">
-  <button type="button" class="lang-btn" data-lang="en">EN</button>
-  <button type="button" class="lang-btn" data-lang="pt">PT</button>
-</div>
+<header class="topbar">
+  {{template "brand" .}}
+  {{template "prefs" .}}
+</header>
 
-<div class="ambient-glow">
-  <div class="glow-1"></div>
-  <div class="glow-2"></div>
-  <div class="glow-3"></div>
-</div>
+<main class="workspace">
+  <h1 class="sr-only">GFONSECA Pastebin</h1>
 
-<div class="container">
-  <header class="header">
-    <div class="badge"><span class="badge-dot"></span> <span data-i18n="badge.online">v1.0 · Online</span></div>
-    <div class="logo-area">
-      <div class="logo-icon-wrapper">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <path d="M16 4H4C2.89543 4 2 4.89543 2 6V16C2 17.1046 2.89543 18 4 18H16C17.1046 18 18 17.1046 18 16V6C18 4.89543 17.1046 4 16 4Z" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M8 20H20C21.1046 20 22 19.1046 22 18V8" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.4"/>
-          <path d="M6 9L8 11L6 13" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M11 13H14" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-      </div>
-      <h1>GFONSECA<span> Pastebin</span></h1>
+  <form id="pasteForm" class="editor">
+    <div class="editor-body">
+      <pre class="gutter" id="lineGutter" aria-hidden="true">1</pre>
+      <textarea id="content" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off" autofocus
+        data-i18n-label="editor.label" data-i18n-placeholder="editor.placeholder" aria-label="Paste content" placeholder="Paste or type here, or drop a file"></textarea>
+      <div class="drop-hint" data-i18n="editor.drop">Drop the file to load it</div>
     </div>
-    <p data-i18n="tagline">The fastest, most elegant way to share logs, code, JSON, and scripts — with instant links.</p>
-
-    <div class="feature-pills">
-      <span class="feature-pill feature-pill--accent">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-        <span data-i18n="pill.instant">Instant</span>
-      </span>
-      <span class="feature-pill">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-        <span data-i18n="pill.secure">Secure link</span>
-      </span>
-      <span class="feature-pill">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
-        <span data-i18n="pill.cli">CLI · cURL &amp; Wget</span>
-      </span>
-      <span class="feature-pill">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-        <span data-i18n="pill.syntax">Syntax highlight</span>
+    <div class="editor-foot">
+      <span id="stats"></span>
+      <span class="editor-foot-actions">
+        <button type="button" class="link-btn" id="clearBtn" data-i18n="btn.clear" hidden>Clear</button>
+        <button type="button" class="link-btn" id="openBtn" data-i18n="btn.open">Open file</button>
+        <input type="file" id="fileInput" hidden>
       </span>
     </div>
-  </header>
+  </form>
 
-  <main>
-    <form id="pasteForm">
-      <div class="editor-container-card">
-        <div class="editor-header-bar">
-          <div class="window-controls">
-            <span class="control-dot red"></span>
-            <span class="control-dot yellow"></span>
-            <span class="control-dot green"></span>
-          </div>
-          <div class="active-tab">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-            <span id="activeTabName">new_paste.sh</span>
-          </div>
-          <div class="syntax-switcher-wrap syntax-switcher-wrap--editor">
-            <div class="syntax-switcher syntax-switcher--editor" role="group" aria-label="Syntax">
-              <button type="button" class="syntax-btn syntax-btn--active" data-syntax="bash">bash</button>
-              <button type="button" class="syntax-btn" data-syntax="sql">sql</button>
-              <button type="button" class="syntax-btn" data-syntax="python">python</button>
-            </div>
-          </div>
-          <div class="editor-status-badge">
-            <span class="live-pulse"></span> <span data-i18n="editor.status">Server ready</span>
-          </div>
-        </div>
-
-        <div class="editor-body">
-          <div class="editor-gutter" id="lineGutter" aria-hidden="true"><span>1</span></div>
-          <textarea id="content" data-i18n-placeholder="editor.placeholder" placeholder="// Paste or type your code here…" spellcheck="false"></textarea>
-        </div>
-
-        <div class="editor-footer-bar">
-          <span id="charCount">0 characters</span>
-          <span id="lineCount">1 line</span>
-        </div>
+  <aside class="side">
+    <section class="panel" id="optionsPanel">
+      <div class="field">
+        <label for="syntax" data-i18n="syntax.label">Format</label>
+        <select id="syntax" form="pasteForm">
+          <option value="auto" data-i18n="syntax.auto">Detect automatically</option>
+          {{range .Langs}}<option value="{{.ID}}" data-ext="{{.Ext}}"{{if eq .ID "text"}} data-i18n="syntax.text"{{end}}>{{.Label}}</option>
+          {{end}}
+        </select>
       </div>
 
-      <fieldset class="expire-picker">
+      <fieldset class="field">
         <legend data-i18n="expire.label">Link expires in</legend>
         <div class="expire-options">
-          <label class="expire-option"><input type="radio" name="expire" value="1d"><span data-i18n="expire.1d">1 day</span></label>
-          <label class="expire-option"><input type="radio" name="expire" value="7d" checked><span data-i18n="expire.7d">7 days</span></label>
-          <label class="expire-option"><input type="radio" name="expire" value="15d"><span data-i18n="expire.15d">15 days</span></label>
-          <label class="expire-option expire-option--burn"><input type="radio" name="expire" value="burn"><span data-i18n="expire.burn">🔥 Burn after reading</span></label>
+          <label><input form="pasteForm" type="radio" name="expire" value="1d"><span data-i18n="expire.1d">1 day</span></label>
+          <label><input form="pasteForm" type="radio" name="expire" value="7d" checked><span data-i18n="expire.7d">7 days</span></label>
+          <label><input form="pasteForm" type="radio" name="expire" value="15d"><span data-i18n="expire.15d">15 days</span></label>
+          <label class="burn"><input form="pasteForm" type="radio" name="expire" value="burn"><span>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-4-3-6-4-9-2 1-3 3-3 5-1-1-2-2-2-4-3 2-5 5-5 8a7 7 0 0 0 7 7z"/></svg>
+            <span data-i18n="expire.burn">Burn after reading</span></span></label>
         </div>
-        <p class="expire-hint" id="expireHint" aria-live="polite"></p>
+        <p class="hint" id="expireHint" aria-live="polite"></p>
       </fieldset>
 
-      <div class="actions-wrapper">
-        <button type="submit" id="submitBtn">
-          <span class="btn-content">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></polygon></svg>
-            <span data-i18n="btn.create">Create secure link</span>
-          </span>
-          <kbd class="btn-kbd">Ctrl + Enter</kbd>
-        </button>
+      <button type="submit" form="pasteForm" class="btn btn--primary btn--block" id="submitBtn" disabled>
+        <span id="submitText" data-i18n="btn.create">Create link</span>
+        <kbd>Ctrl ↵</kbd>
+      </button>
+    </section>
 
-        <div class="cli-hint-box">
-          <span class="cli-title" data-i18n="cli.title">Via terminal (POST)</span>
-          <code class="cli-code" id="cliExample">cat file | curl --data-binary @- '{{.BaseURL}}/paste?lang=bash&amp;expire=7d'</code>
-        </div>
+    <section class="panel result" id="resultPanel" tabindex="-1" hidden>
+      <h2 id="resultTitle"></h2>
+      <p class="hint" id="resultText"></p>
+      <input type="text" id="pasteUrl" readonly data-i18n-label="result.link" aria-label="Link">
+      <div class="btn-row">
+        <button type="button" class="btn btn--primary" id="copyBtn" data-i18n="btn.copyLink">Copy link</button>
+        <button type="button" class="btn" id="shareBtn" data-i18n="btn.share" hidden>Share</button>
+        <a class="btn" id="openLink" target="_blank" rel="noopener" data-i18n="btn.view">Open</a>
       </div>
-    </form>
-
-    <div class="result-display-card" id="resultCard" style="display:none;">
-      <div class="result-success-header">
-        <div class="success-icon">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></polyline></svg>
-        </div>
-        <div>
-          <h3 data-i18n="result.title">Link generated successfully</h3>
-          <p id="resultSubtitle"></p>
-        </div>
+      <div class="field">
+        <span class="field-label" data-i18n="result.terminal">Download in the terminal</span>
+        <button type="button" class="command" data-copy><code id="curlCommand"></code></button>
+        <button type="button" class="command" data-copy><code id="wgetCommand"></code></button>
       </div>
+      <button type="button" class="btn btn--block" id="newBtn" data-i18n="btn.new">New paste</button>
+    </section>
 
-      <div class="custom-url-field">
-        <div class="link-icon">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></path></svg>
-        </div>
-        <input type="text" id="pasteUrl" readonly>
-        <button type="button" id="copyBtn">
-          <span id="copyBtnText" data-i18n="btn.copyLink">Copy link</span>
-        </button>
-      </div>
+    <section class="panel" id="recentPanel" hidden>
+      <h2 data-i18n="recent.title">Your links</h2>
+      <p class="hint" data-i18n="recent.hint">Listed only in this browser.</p>
+      <ul class="recent" id="recentList"></ul>
+    </section>
 
-      <div class="advanced-share-options">
-        <div class="share-options-title" data-i18n="share.title">Download commands (click to copy)</div>
+    <section class="panel" id="cliPanel">
+      <h2 data-i18n="cli.title">From the terminal</h2>
+      <button type="button" class="command" data-copy><code id="cliExample">cat file | curl --data-binary @- '{{.BaseURL}}/paste?expire=7d'</code></button>
+    </section>
+  </aside>
+</main>
 
-        <div class="shell-command-wrapper" data-copy-target="curlCommand" data-i18n-title="share.copyTitle">
-          <span class="shell-label">cURL</span>
-          <code id="curlCommand" class="shell-code-text">curl -L https://…</code>
-          <span class="shell-copy-hint" data-i18n="share.copy">copy</span>
-        </div>
-
-        <div class="shell-command-wrapper" data-copy-target="wgetCommand" data-i18n-title="share.copyTitle">
-          <span class="shell-label">Wget</span>
-          <code id="wgetCommand" class="shell-code-text">wget -qO- https://…</code>
-          <span class="shell-copy-hint" data-i18n="share.copy">copy</span>
-        </div>
-
-        <div class="raw-action-row" id="rawActionRow">
-          <a id="rawLinkBtn" target="_blank" rel="noopener" class="raw-view-button">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-            <span data-i18n="share.raw">View plain text (RAW)</span>
-          </a>
-        </div>
-      </div>
-    </div>
-  </main>
-</div>
-
-<footer class="site-footer">
-  <div class="footer-brand">
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
-    GFONSECA Pastebin
-  </div>
-  <p><span data-i18n="footer.madeWith">Built with Go ·</span> <a href="/">{{.Host}}</a></p>
-</footer>
-
-<div class="toast" id="toast" role="alert"></div>
-
-<script src="{{asset "/static/i18n.js"}}"></script>
-
-<script>
-const form = document.getElementById("pasteForm");
-const textarea = document.getElementById("content");
-const lineGutter = document.getElementById("lineGutter");
-const charCountEl = document.getElementById("charCount");
-const lineCountEl = document.getElementById("lineCount");
-const submitBtn = document.getElementById("submitBtn");
-const copyBtnText = document.getElementById("copyBtnText");
-const activeTabName = document.getElementById("activeTabName");
-const syntaxButtons = document.querySelectorAll(".syntax-switcher--editor .syntax-btn");
-
-const syntaxExt = { bash: "sh", sql: "sql", python: "py" };
-let selectedSyntax = "bash";
-
-function setSyntax(syntax) {
-  selectedSyntax = syntax;
-  syntaxButtons.forEach((btn) => {
-    btn.classList.toggle("syntax-btn--active", btn.dataset.syntax === syntax);
-  });
-  activeTabName.textContent = `new_paste.${syntaxExt[syntax] || "txt"}`;
-  updateOptions();
-}
-
-const EXPIRE_KEY = "pastebin-expire";
-const expireInputs = document.querySelectorAll('input[name="expire"]');
-let createdExpire = null; // option used by the link currently on screen
-
-function selectedExpire() {
-  return form.elements.expire.value;
-}
-
-// Text that depends on the chosen syntax, expiration and UI language.
-function updateOptions() {
-  const expire = selectedExpire();
-  document.getElementById("expireHint").textContent =
-    PastebinI18n.t(expire === "burn" ? "expire.hintBurn" : "expire.hint");
-  document.getElementById("cliExample").textContent =
-    PastebinI18n.t("cli.example", { lang: selectedSyntax, expire });
-  if (createdExpire) {
-    document.getElementById("resultSubtitle").textContent =
-      PastebinI18n.t(`result.${createdExpire}`);
-  }
-}
-
-// Burn is never remembered: it should always be a deliberate choice.
-const savedExpire = localStorage.getItem(EXPIRE_KEY);
-expireInputs.forEach((input) => {
-  if (input.value === savedExpire) input.checked = true;
-  input.addEventListener("change", () => {
-    if (input.value !== "burn") localStorage.setItem(EXPIRE_KEY, input.value);
-    updateOptions();
-  });
-});
-
-syntaxButtons.forEach((btn) => {
-  btn.addEventListener("click", () => setSyntax(btn.dataset.syntax));
-});
-
-function getSubmitBtnHTML() {
-  return `<span class="btn-content">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></polygon></svg>
-    <span data-i18n="btn.create">${PastebinI18n.t("btn.create")}</span>
-  </span>
-  <kbd class="btn-kbd">Ctrl + Enter</kbd>`;
-}
-
-function updateEditorStats() {
-  const text = textarea.value;
-  const lines = text.split("\n");
-  const lineNum = Math.max(lines.length, 1);
-  const locale = PastebinI18n.numberLocale();
-
-  lineGutter.innerHTML = Array.from({ length: lineNum }, (_, i) =>
-    `<span>${i + 1}</span>`
-  ).join("");
-
-  charCountEl.textContent = PastebinI18n.t("editor.chars", {
-    n: text.length.toLocaleString(locale),
-  });
-
-  lineCountEl.textContent = PastebinI18n.t(
-    lineNum === 1 ? "editor.line" : "editor.lines",
-    { n: lineNum.toLocaleString(locale) }
-  );
-}
-
-function showToast(msg) {
-  const toast = document.getElementById("toast");
-  toast.textContent = msg;
-  toast.classList.add("show");
-  setTimeout(() => toast.classList.remove("show"), 3200);
-}
-
-textarea.addEventListener("input", updateEditorStats);
-textarea.addEventListener("scroll", () => {
-  lineGutter.scrollTop = textarea.scrollTop;
-});
-
-PastebinI18n.onChange(() => {
-  updateOptions();
-  updateEditorStats();
-  submitBtn.innerHTML = getSubmitBtnHTML();
-  if (copyBtnText.textContent !== PastebinI18n.t("btn.copied")) {
-    copyBtnText.textContent = PastebinI18n.t("btn.copyLink");
-  }
-});
-
-updateEditorStats();
-
-textarea.addEventListener("keydown", (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
-    e.preventDefault();
-    form.requestSubmit();
-  }
-});
-
-document.getElementById("copyBtn").addEventListener("click", copyToClipboard);
-
-document.querySelectorAll(".shell-command-wrapper[data-copy-target]").forEach((el) => {
-  el.addEventListener("click", () => {
-    const id = el.dataset.copyTarget;
-    navigator.clipboard.writeText(document.getElementById(id).innerText);
-    el.classList.add("copied");
-    setTimeout(() => el.classList.remove("copied"), 1500);
-  });
-});
-
-form.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const content = textarea.value;
-  if (!content.trim()) return;
-  const expire = selectedExpire();
-
-  submitBtn.disabled = true;
-  submitBtn.innerHTML = `<span class="btn-content">${PastebinI18n.t("btn.generating")}</span>`;
-
-  try {
-    const res = await fetch(`/paste?lang=${encodeURIComponent(selectedSyntax)}&expire=${expire}`, {
-      method: "POST",
-      body: content,
-      headers: { "X-Paste-Lang": selectedSyntax },
-    });
-    if (!res.ok) {
-      showToast(res.status === 413 ? PastebinI18n.t("toast.tooLarge") : PastebinI18n.t("toast.error"));
-      return;
-    }
-    const text = await res.text();
-
-    const rawUrl = text.split("?")[0] + "/raw";
-
-    const card = document.getElementById("resultCard");
-    card.style.display = "block";
-    document.getElementById("pasteUrl").value = text;
-    document.getElementById("curlCommand").innerText = `curl -L '${rawUrl}'`;
-    document.getElementById("wgetCommand").innerText = `wget -qO- '${rawUrl}'`;
-    document.getElementById("rawLinkBtn").href = rawUrl;
-    document.getElementById("rawActionRow").hidden = expire === "burn";
-    createdExpire = expire;
-    updateOptions();
-
-    card.style.animation = "none";
-    card.offsetHeight;
-    card.style.animation = "";
-
-    card.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  } catch {
-    showToast(PastebinI18n.t("toast.error"));
-  } finally {
-    submitBtn.disabled = false;
-    submitBtn.innerHTML = getSubmitBtnHTML();
-  }
-});
-
-function copyToClipboard() {
-  navigator.clipboard.writeText(document.getElementById("pasteUrl").value);
-
-  const copyBtn = document.getElementById("copyBtn");
-  copyBtn.classList.add("success-pulse");
-  copyBtnText.textContent = PastebinI18n.t("btn.copied");
-
-  setTimeout(() => {
-    copyBtn.classList.remove("success-pulse");
-    copyBtnText.textContent = PastebinI18n.t("btn.copyLink");
-  }, 2500);
-}
-</script>
+{{template "scripts" .}}
+<script src="{{asset "/static/index.js"}}"></script>
 </body>
 </html>

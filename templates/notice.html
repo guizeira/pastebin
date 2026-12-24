@@ -1,58 +1,31 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
+  {{template "head" .}}
   <title>{{if .Burn}}Burn after reading{{else}}Paste not found{{end}}</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <meta name="theme-color" content="#0a0910">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect fill='%237c3aed' rx='8' width='32' height='32'/><path fill='white' d='M10 9l4 4-4 4v-3H6v-2h4V9zm12 0v3h4v2h-4v3l-4-4 4-4z'/></svg>">
-
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-
-  <link rel="stylesheet" href="{{asset "/static/style.css"}}">
 </head>
 <body data-page="{{if .Burn}}burn{{else}}gone{{end}}">
 
-<div class="lang-switcher" role="group" aria-label="Language">
-  <button type="button" class="lang-btn" data-lang="en">EN</button>
-  <button type="button" class="lang-btn" data-lang="pt">PT</button>
-</div>
+<header class="topbar">
+  {{template "brand" .}}
+  {{template "prefs" .}}
+</header>
 
-<div class="ambient-glow">
-  <div class="glow-1"></div>
-  <div class="glow-2"></div>
-  <div class="glow-3"></div>
-</div>
+<main class="notice">
+  {{if .Burn}}
+  <h1 data-i18n="burn.title">This paste can only be read once</h1>
+  <p data-i18n="burn.text">Opening it permanently deletes it from the server. Make sure you are ready to read or copy the content.</p>
+  <form method="post" action="/{{.ID}}{{if .Lang}}?lang={{.Lang}}{{end}}">
+    <button type="submit" class="btn btn--burn" data-i18n="burn.reveal">Reveal and destroy</button>
+  </form>
+  {{else}}
+  <h1 data-i18n="gone.title">Paste not found</h1>
+  <p data-i18n="gone.text">The link may have expired, already been read and destroyed, or never existed.</p>
+  <a href="/" class="btn btn--primary" data-i18n="btn.new">New paste</a>
+  {{end}}
+</main>
 
-<div class="container">
-  <main class="notice-card">
-    {{if .Burn}}
-    <div class="notice-icon" aria-hidden="true">🔥</div>
-    <h1 data-i18n="burn.title">This paste can only be read once</h1>
-    <p data-i18n="burn.text">Opening it permanently deletes it from the server. Make sure you are ready to read or copy the content.</p>
-    <form method="post" action="/{{.ID}}{{if .Lang}}?lang={{.Lang}}{{end}}">
-      <button type="submit"><span class="btn-content" data-i18n="burn.reveal">Reveal and destroy</span></button>
-    </form>
-    {{else}}
-    <div class="notice-icon" aria-hidden="true">🕳️</div>
-    <h1 data-i18n="gone.title">Paste not found</h1>
-    <p data-i18n="gone.text">The link may have expired, already been read and destroyed, or never existed.</p>
-    <a href="/" class="raw-view-button" data-i18n="footer.createNew">Create new paste</a>
-    {{end}}
-  </main>
-</div>
-
-<footer class="site-footer">
-  <div class="footer-brand">
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
-    GFONSECA Pastebin
-  </div>
-  <p><a href="/">{{.Host}}</a></p>
-</footer>
-
-<script src="{{asset "/static/i18n.js"}}"></script>
+{{template "scripts" .}}
 </body>
 </html>

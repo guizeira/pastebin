@@ -48,19 +48,22 @@ const (
 	tplNoticeName = "notice.html"
 )
 
-var tplIndex = template.Must(
-	template.New(tplIndexName).Funcs(tplFuncs).ParseFiles(filepath.Join(tplDir, tplIndexName)),
-)
-var tplView = template.Must(
-	template.New(tplViewName).Funcs(tplFuncs).ParseFiles(filepath.Join(tplDir, tplViewName)),
+var (
+	tplIndex  = parsePage(tplIndexName)
+	tplView   = parsePage(tplViewName)
+	tplNotice = parsePage(tplNoticeName)
 )
 
-var tplNotice = template.Must(
-	template.New(tplNoticeName).Funcs(tplFuncs).ParseFiles(filepath.Join(tplDir, tplNoticeName)),
-)
+func parsePage(name string) *template.Template {
+	return template.Must(template.New(name).Funcs(tplFuncs).ParseFiles(
+		filepath.Join(tplDir, "partials.html"),
+		filepath.Join(tplDir, name),
+	))
+}
 
 // pageData carries values shared by every page.
 type pageData struct {
+	Langs   []langOption
 	BaseURL string
 	Host    string
 }
@@ -71,8 +74,10 @@ func newPageData(r *http.Request) pageData {
 	if i := strings.Index(host, "://"); i >= 0 {
 		host = host[i+3:]
 	}
-	return pageData{BaseURL: base, Host: host}
+	return pageData{Langs: langs, BaseURL: base, Host: host}
 }
+
+const deleteTokenHeader = "X-Paste-Delete-Token"
 
 func renderHTML(w http.ResponseWriter, r *http.Request, tpl *template.Template, name string, data any) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -127,6 +132,14 @@ func pasteHandler(w http.ResponseWriter, r *http.Request) {
 		lang = normalizeLang(hdr)
 	}
 
+	token, err := randomID()
+	if err != nil {
+		log.Printf("delete token: %v", err)
+		httpError(w, r, http.StatusInternalServerError, "Internal server error")
+		return
+	}
+	meta.DeleteHash = hashToken(token)
+
 	id, err := savePaste(r.Body, lang, meta)
 	if err != nil {
 		var tooLarge *http.MaxBytesError
@@ -145,7 +158,8 @@ func pasteHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Paste-Expires", meta.ExpiresAt.Format(time.RFC3339))
-	_, _ = io.WriteString(w, pasteURL(baseURL(r), id, lang))
+	w.Header().Set(deleteTokenHeader, token)
+	_, _ = io.WriteString(w, pasteURL(baseURL(r), id))
 }
 
 var errEmptyPaste = errors.New("empty paste")
@@ -225,13 +239,14 @@ func getPaste(w http.ResponseWriter, r *http.Request) {
 		renderHTML(w, r, tplIndex, tplIndexName, newPageData(r))
 		return
 	}
-	if !isRead && r.Method != http.MethodPost {
+	if !isRead && r.Method != http.MethodPost && r.Method != http.MethodDelete {
 		methodNotAllowed(w, "GET, HEAD")
 		return
 	}
 
 	// Pastes are private-by-link and may disappear: never cache or index them.
-	w.Header().Set("Cache-Control", "no-store")
+	// no-transform also stops Cloudflare from rewriting e-mail addresses.
+	w.Header().Set("Cache-Control", "no-store, no-transform")
 	w.Header().Set("X-Robots-Tag", "noindex, nofollow")
 
 	id := strings.TrimSuffix(path, "/raw")
@@ -252,6 +267,10 @@ func getPaste(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if r.Method == http.MethodDelete {
+		deletePaste(w, r, id, meta)
+		return
+	}
 	if meta.Burn {
 		getBurnPaste(w, r, id)
 		return
@@ -292,6 +311,24 @@ func getPaste(w http.ResponseWriter, r *http.Request) {
 	renderPaste(w, r, id, string(content), loadPasteLang(id), meta)
 }
 
+// deletePaste lets whoever holds the delete token remove a paste early.
+func deletePaste(w http.ResponseWriter, r *http.Request, id string, meta pasteMeta) {
+	if _, err := os.Stat(pasteFilePath(id)); err != nil {
+		pasteOpenError(w, r, err)
+		return
+	}
+	if !meta.canDelete(r.Header.Get(deleteTokenHeader)) {
+		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+		return
+	}
+	if err := removePaste(id); err != nil {
+		log.Printf("delete paste: %v", err)
+		httpError(w, r, http.StatusInternalServerError, "Internal server error")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // getBurnPaste serves a burn-after-reading paste. Only a terminal GET or an
 // explicit POST (the reveal button) consumes it: chat apps and scanners fetch
 // links automatically and would otherwise destroy it before anyone reads it.
@@ -329,7 +366,6 @@ func renderPaste(w http.ResponseWriter, r *http.Request, id, content, storedLang
 		ContentHTML template.HTML
 		HasANSI     bool
 		Lang        string
-		Langs       []string
 		Burned      bool
 		ExpiresAt   string
 	}{
@@ -337,7 +373,6 @@ func renderPaste(w http.ResponseWriter, r *http.Request, id, content, storedLang
 		ID:       id,
 		Content:  content,
 		Lang:     resolveLang(r.URL.Query().Get("lang"), storedLang, content),
-		Langs:    []string{"bash", "sql", "python"},
 		Burned:   meta.Burn,
 	}
 	if !meta.ExpiresAt.IsZero() {
@@ -410,6 +445,10 @@ func securityHeaders(next http.Handler) http.Handler {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		h.Set("X-Frame-Options", "SAMEORIGIN")
+		// Inline styles are needed by the terminal color spans.
+		h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "+
+			"font-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'; "+
+			"base-uri 'none'; frame-ancestors 'self'")
 		next.ServeHTTP(w, r)
 	})
 }

@@ -77,7 +77,7 @@ func TestExpiredPasteIsGone(t *testing.T) {
 	withTempDataDir(t)
 	h := newMux()
 	id := create(t, h, "1d")
-	if rec := do(h, http.MethodGet, "/"+id+"/raw", browserUA); rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "no-store" {
+	if rec := do(h, http.MethodGet, "/"+id+"/raw", browserUA); rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "no-store, no-transform" {
 		t.Fatalf("fresh paste: %d %v", rec.Code, rec.Header())
 	}
 	if err := saveMeta(id, pasteMeta{ExpiresAt: time.Now().Add(-time.Second)}); err != nil {
@@ -189,6 +189,45 @@ func TestPostOnRegularPasteNotAllowed(t *testing.T) {
 	withTempDataDir(t)
 	h := newMux()
 	if rec := do(h, http.MethodPost, "/"+create(t, h, "7d"), browserUA); rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("status %d", rec.Code)
+	}
+}
+
+func TestDeleteNeedsToken(t *testing.T) {
+	withTempDataDir(t)
+	h := newMux()
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/paste?expire=burn", strings.NewReader("x")))
+	link, token := rec.Body.String(), rec.Header().Get(deleteTokenHeader)
+	path := link[strings.LastIndex(link, "/"):]
+
+	del := func(tok string) int {
+		r := httptest.NewRequest(http.MethodDelete, path, nil)
+		r.Header.Set(deleteTokenHeader, tok)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, r)
+		return rec.Code
+	}
+	for _, bad := range []string{"", "wrong"} {
+		if code := del(bad); code != http.StatusForbidden {
+			t.Fatalf("token %q: status %d", bad, code)
+		}
+	}
+	if code := del(token); code != http.StatusNoContent || fileCount(t) != 0 {
+		t.Fatalf("delete: status %d, %d files left", code, fileCount(t))
+	}
+	if code := del(token); code != http.StatusNotFound {
+		t.Fatalf("second delete: status %d", code)
+	}
+}
+
+func TestLegacyPasteCannotBeDeleted(t *testing.T) {
+	withTempDataDir(t)
+	id := "0123456789abcdef"
+	if err := os.WriteFile(pasteFilePath(id), []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if rec := do(newMux(), http.MethodDelete, "/"+id, browserUA); rec.Code != http.StatusForbidden {
 		t.Fatalf("status %d", rec.Code)
 	}
 }

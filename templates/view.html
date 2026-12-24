@@ -1,267 +1,51 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
+  {{template "head" .}}
   <title>Paste {{.ID}}</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0a0910">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect fill='%237c3aed' rx='8' width='32' height='32'/><path fill='white' d='M10 9l4 4-4 4v-3H6v-2h4V9zm12 0v3h4v2h-4v3l-4-4 4-4z'/></svg>">
-
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-
-  <link rel="stylesheet" href="{{asset "/static/style.css"}}">
-  <link rel="stylesheet" href="{{asset "/static/prism.css"}}">
+  <meta name="robots" content="noindex, nofollow">
 </head>
-<body data-page="view" data-paste-id="{{.ID}}" data-syntax="{{.Lang}}" data-has-ansi="{{if .HasANSI}}1{{else}}0{{end}}">
+<body data-page="view" data-paste-id="{{.ID}}" data-has-ansi="{{if .HasANSI}}1{{else}}0{{end}}" data-syntax="{{.Lang}}">
 
-<div class="lang-switcher" role="group" aria-label="Language">
-  <button type="button" class="lang-btn" data-lang="en">EN</button>
-  <button type="button" class="lang-btn" data-lang="pt">PT</button>
-</div>
+<header class="topbar">
+  {{template "brand" .}}
+  {{template "prefs" .}}
+</header>
 
-<div class="ambient-glow">
-  <div class="glow-1"></div>
-  <div class="glow-2"></div>
-  <div class="glow-3"></div>
-</div>
+{{if .Burned}}<div class="burn-banner" role="alert" data-i18n="view.burned">This paste has been destroyed on the server. Copy what you need now: it cannot be opened again.</div>{{end}}
 
-<div class="container">
-  <header class="header view-header">
-    <div class="logo-area">
-      <a href="/">
-        <div class="logo-icon-wrapper logo-icon-wrapper--sm">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-        </div>
-        <h1><span data-i18n="view.title">View</span><span data-i18n="view.titleAccent"> Paste</span></h1>
-      </a>
+<main class="viewer">
+  <div class="toolbar">
+    <div class="meta">
+      <select id="syntax" data-i18n-label="syntax.label" aria-label="Format"{{if .HasANSI}} hidden{{end}}>
+        {{range .Langs}}<option value="{{.ID}}" data-ext="{{.Ext}}"{{if eq .ID "text"}} data-i18n="syntax.text"{{end}}{{if eq .ID $.Lang}} selected{{end}}>{{.Label}}</option>
+        {{end}}
+      </select>
+      <span id="size"></span>
+      {{if .ExpiresAt}}<span id="expires" data-expires="{{.ExpiresAt}}"></span>{{end}}
     </div>
-  </header>
-
-  <div class="paste-meta-bar">
-    <span class="meta-chip meta-chip--id">
-      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-      {{.ID}}
-    </span>
-    <span class="meta-chip" id="sizeChip">—</span>
+    <div class="actions">
+      <button type="button" class="btn btn--ghost" id="wrapBtn" aria-pressed="false" data-i18n="btn.wrap">Wrap lines</button>
+      {{if not .Burned}}<a class="btn btn--ghost" href="/{{.ID}}/raw" target="_blank" rel="noopener" data-i18n="btn.raw">Raw</a>{{end}}
+      <button type="button" class="btn btn--ghost" id="downloadBtn" data-i18n="btn.download">Download</button>
+      <button type="button" class="btn btn--ghost" id="editBtn" data-i18n="btn.edit">Edit a copy</button>
+      <button type="button" class="btn btn--primary" id="copyBtn" data-i18n="btn.copy">Copy</button>
+    </div>
   </div>
 
-  {{if .Burned}}<div class="burn-banner" role="alert" data-i18n="view.burned">This paste has been destroyed on the server. Copy what you need now: it cannot be opened again.</div>{{end}}
-
-  <main>
-    <div class="preview-window-card" id="previewCard">
-      <div class="preview-header">
-        <div class="preview-header-left">
-          <div class="window-controls">
-            <span class="control-dot red"></span>
-            <span class="control-dot yellow"></span>
-            <span class="control-dot green"></span>
-          </div>
-          {{if .Burned}}<span class="meta-chip meta-chip--burn" data-i18n="view.burnedChip">🔥 Destroyed</span>
-          {{else if .ExpiresAt}}<span class="meta-chip" id="expireChip" data-expires="{{.ExpiresAt}}"></span>{{end}}
-        </div>
-
-        <div class="syntax-switcher-wrap syntax-switcher-wrap--view">
-          {{if not .Burned}}<div class="syntax-switcher" role="group" aria-label="Syntax">
-            {{range .Langs}}
-            <a href="/{{$.ID}}?lang={{.}}&amp;fullscreen=1" class="syntax-btn{{if eq . $.Lang}} syntax-btn--active{{end}}">{{.}}</a>
-            {{end}}
-          </div>{{end}}
-        </div>
-
-        <div class="view-actions-wrapper">
-          <a href="/" class="raw-view-button home-view-button">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M3 9.5 12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V9.5z"/></svg>
-            <span data-i18n="btn.home">Home</span>
-          </a>
-          <button type="button" id="fullscreenBtn" class="raw-view-button" aria-pressed="false" title="F">
-            <svg id="fullscreenIconEnter" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
-            <svg id="fullscreenIconExit" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true" hidden><path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="M14 10l7-7"/><path d="M3 21l7-7"/></svg>
-            <span id="fullscreenText">Tela cheia</span>
-          </button>
-          {{if not .Burned}}<a href="/{{.ID}}/raw" target="_blank" rel="noopener" class="raw-view-button">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-            <span data-i18n="btn.raw">Plain text (RAW)</span>
-          </a>{{end}}
-          <button type="button" id="copyCodeBtn">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-            <span id="copyCodeText" data-i18n="btn.copyCode">Copy code</span>
-          </button>
-        </div>
-      </div>
-
-      {{if .HasANSI}}
-      <pre class="language-ansi"><code id="rawCodeBlock" class="language-ansi ansi-rendered">{{.ContentHTML}}</code></pre>
-      {{else}}
-      <pre class="language-{{.Lang}}"><code id="rawCodeBlock" class="language-{{.Lang}}">{{.Content}}</code></pre>
-      {{end}}
+  <div class="code-scroll{{if .HasANSI}} code-scroll--ansi{{end}}" id="codeScroll" tabindex="0">
+    <div class="code-inner">
+      <div class="line-mark" id="lineMark" hidden></div>
+      <pre class="gutter" id="lineGutter" aria-hidden="true"></pre>
+      <pre class="code"><code id="code">{{if .HasANSI}}{{.ContentHTML}}{{else}}{{.Content}}{{end}}</code></pre>
     </div>
-
-    <textarea id="hiddenCodeBox" hidden>
+  </div>
+  <textarea id="source" hidden>
 {{.Content}}</textarea>
-  </main>
-</div>
+</main>
 
-<footer class="site-footer">
-  <div class="footer-brand">
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
-    GFONSECA Pastebin
-  </div>
-  <p><a href="/" data-i18n="footer.createNew">Create new paste</a> · {{.Host}}</p>
-</footer>
-
-<script src="{{asset "/static/i18n.js"}}"></script>
-{{if not .HasANSI}}
-<script src="{{asset "/static/prism.js"}}"></script>
-{{if eq .Lang "bash"}}
-<script src="{{asset "/static/prism-bash.min.js"}}"></script>
-{{else if eq .Lang "sql"}}
-<script src="{{asset "/static/prism-sql.min.js"}}"></script>
-{{else if eq .Lang "python"}}
-<script src="{{asset "/static/prism-python.min.js"}}"></script>
-{{end}}
-{{end}}
-
-<script>
-const code = document.getElementById("hiddenCodeBox").value;
-const bytes = new TextEncoder().encode(code).length;
-const lineCount = code.split("\n").length;
-const sizeChip = document.getElementById("sizeChip");
-const copyCodeText = document.getElementById("copyCodeText");
-const fullscreenBtn = document.getElementById("fullscreenBtn");
-const fullscreenText = document.getElementById("fullscreenText");
-const fullscreenIconEnter = document.getElementById("fullscreenIconEnter");
-const fullscreenIconExit = document.getElementById("fullscreenIconExit");
-const hasAnsi = document.body.dataset.hasAnsi === "1";
-
-const FS_ENTER = { pt: "Tela cheia", en: "Fullscreen" };
-const FS_EXIT = { pt: "Sair da tela cheia", en: "Exit fullscreen" };
-
-function uiLang() {
-  return typeof PastebinI18n !== "undefined" ? PastebinI18n.getLanguage() : "pt";
-}
-
-function fullscreenLabel(active) {
-  const lang = uiLang();
-  const key = active ? "btn.exitFullscreen" : "btn.fullscreen";
-  const i18n = typeof PastebinI18n !== "undefined" ? PastebinI18n.format(key) : null;
-  if (i18n) return i18n;
-  return active ? FS_EXIT[lang] || FS_EXIT.pt : FS_ENTER[lang] || FS_ENTER.pt;
-}
-
-function isFullscreenActive() {
-  return document.body.classList.contains("paste-fs-active");
-}
-
-function updateFullscreenURL(active) {
-  const url = new URL(window.location.href);
-  if (active) url.searchParams.set("fullscreen", "1");
-  else url.searchParams.delete("fullscreen");
-  history.replaceState(null, "", url);
-}
-
-function updateFullscreenUI() {
-  const active = isFullscreenActive();
-  fullscreenText.textContent = fullscreenLabel(active);
-  fullscreenBtn.setAttribute("aria-pressed", active ? "true" : "false");
-  fullscreenIconEnter.hidden = active;
-  fullscreenIconExit.hidden = !active;
-}
-
-function enterFullscreen() {
-  document.body.classList.add("paste-fs-active");
-  document.documentElement.style.overflow = "hidden";
-  updateFullscreenUI();
-  updateFullscreenURL(true);
-}
-
-function exitFullscreen() {
-  document.body.classList.remove("paste-fs-active");
-  document.documentElement.style.overflow = "";
-  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  updateFullscreenUI();
-  updateFullscreenURL(false);
-}
-
-function toggleFullscreen() {
-  if (isFullscreenActive()) exitFullscreen();
-  else enterFullscreen();
-}
-
-function updateSizeChip() {
-  const locale = PastebinI18n.numberLocale();
-  const lineLabel = PastebinI18n.t(lineCount === 1 ? "meta.line" : "meta.lines");
-  sizeChip.textContent = PastebinI18n.t("meta.bytesLines", {
-    bytes: bytes.toLocaleString(locale),
-    lines: `${lineCount.toLocaleString(locale)} ${lineLabel}`,
-  });
-}
-
-const expireChip = document.getElementById("expireChip");
-
-function updateExpireChip() {
-  if (!expireChip) return;
-  const expires = new Date(expireChip.dataset.expires);
-  const minutes = Math.max(0, Math.round((expires - Date.now()) / 60000));
-  const locale = PastebinI18n.numberLocale();
-  const rel = new Intl.RelativeTimeFormat(locale);
-  const when =
-    minutes >= 2880 ? rel.format(Math.round(minutes / 1440), "day")
-    : minutes >= 120 ? rel.format(Math.round(minutes / 60), "hour")
-    : rel.format(minutes, "minute");
-  expireChip.textContent = PastebinI18n.t("view.expires", { when });
-  expireChip.title = expires.toLocaleString(locale);
-}
-setInterval(updateExpireChip, 60000);
-
-PastebinI18n.onChange(() => {
-  updateExpireChip();
-  updateSizeChip();
-  updateFullscreenUI();
-  if (copyCodeText.textContent !== PastebinI18n.t("btn.copied")) {
-    copyCodeText.textContent = PastebinI18n.t("btn.copyCode");
-  }
-});
-
-updateSizeChip();
-updateFullscreenUI();
-
-if (!hasAnsi && typeof Prism !== "undefined") {
-  Prism.highlightElement(document.getElementById("rawCodeBlock"));
-}
-
-fullscreenBtn.addEventListener("click", toggleFullscreen);
-
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && isFullscreenActive()) {
-    e.preventDefault();
-    exitFullscreen();
-    return;
-  }
-  if (e.key.toLowerCase() !== "f" || e.ctrlKey || e.metaKey || e.altKey) return;
-  const tag = document.activeElement?.tagName;
-  if (tag === "INPUT" || tag === "TEXTAREA") return;
-  e.preventDefault();
-  toggleFullscreen();
-});
-
-if (new URLSearchParams(window.location.search).get("fullscreen") === "1") {
-  enterFullscreen();
-}
-
-document.getElementById("copyCodeBtn").addEventListener("click", () => {
-  navigator.clipboard.writeText(code);
-
-  const btn = document.getElementById("copyCodeBtn");
-  btn.classList.add("copied");
-  copyCodeText.textContent = PastebinI18n.t("btn.copied");
-
-  setTimeout(() => {
-    btn.classList.remove("copied");
-    copyCodeText.textContent = PastebinI18n.t("btn.copyCode");
-  }, 2000);
-});
-</script>
+{{template "scripts" .}}
+{{if not .HasANSI}}<script src="{{asset "/static/prism.js"}}" data-manual></script>{{end}}
+<script src="{{asset "/static/view.js"}}"></script>
 </body>
 </html>

@@ -42,10 +42,10 @@ func TestCreateAndFetchPaste(t *testing.T) {
 		t.Fatalf("create: status %d body %q", rec.Code, rec.Body.String())
 	}
 	link := rec.Body.String()
-	if !strings.HasPrefix(link, "https://paste.example.com/") || !strings.HasSuffix(link, "?lang=python&fullscreen=1") {
+	if !strings.HasPrefix(link, "https://paste.example.com/") || !validPasteID(link[strings.LastIndex(link, "/")+1:]) {
 		t.Fatalf("unexpected link %q", link)
 	}
-	id := strings.TrimPrefix(strings.SplitN(link, "?", 2)[0], "https://paste.example.com/")
+	id := strings.TrimPrefix(link, "https://paste.example.com/")
 
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/"+id+"/raw", nil))

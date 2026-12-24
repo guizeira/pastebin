@@ -11,7 +11,7 @@
 
 <br>
 
-<img src="docs/screenshot.png" alt="GFONSECA Pastebin — dark UI with IDE-style editor, gradient buttons and CLI integration" width="900">
+<img src="docs/screenshot.png" alt="GFONSECA Pastebin — paste viewer with line numbers, highlighted lines and syntax colors" width="900">
 
 <br>
 
@@ -44,11 +44,11 @@ A **fast, beautiful, zero-friction** pastebin built for developers who live in t
 <td width="50%">
 
 ### 🌐 Web Experience
-- IDE-style editor with **line numbers**
-- Character & line counters
-- **`Ctrl + Enter`** shortcut
-- Premium dark UI with glassmorphism
-- Result card with copy & CLI commands
+- Full-height editor with **line numbers**, drag and drop and file open
+- **Automatic format detection** (14 formats)
+- **Light and dark** themes, EN / PT
+- **Your links** list, kept only in the browser: copy, delete early, see if a burn paste was read
+- Viewer with line links (`#L10-L20`), wrap, download and "edit a copy"
 
 </td>
 <td width="50%">
@@ -117,6 +117,7 @@ Add `expire` to the URL. Without it, pastes last **7 days**.
 cat secret.txt | curl --data-binary @- 'https://paste.gfonseca.site/paste?expire=burn'
 ```
 
+- To delete a paste early, send `DELETE /{id}` with the `X-Paste-Delete-Token` header returned when it was created.
 - The expiration date is returned in the `X-Paste-Expires` header. Any other `expire` value returns `400`.
 - In the browser, burn pastes ask for confirmation first, so link previews (WhatsApp, Slack, Teams…) do not destroy them. A `curl` or `wget` download destroys them right away.
 - Pastes created before this feature existed do not expire.
@@ -140,6 +141,7 @@ cat secret.txt | curl --data-binary @- 'https://paste.gfonseca.site/paste?expire
 | `POST` | `/paste` | Create a new paste |
 | `GET` | `/{id}` | View paste (HTML) |
 | `POST` | `/{id}` | Reveal and destroy a burn paste |
+| `DELETE` | `/{id}` | Delete early, with the `X-Paste-Delete-Token` header |
 | `GET` | `/{id}/raw` | Plain text content |
 | `GET` | `/static/*` | Static assets |
 
@@ -181,11 +183,17 @@ data_go/
 ├── expire.go            # Expiration, burn after reading, cleanup
 ├── Dockerfile           # Containerized build
 ├── templates/
+│   ├── partials.html    # Shared head, top bar and scripts
 │   ├── index.html       # Create page
 │   ├── view.html        # View page
 │   └── notice.html      # Burn confirmation / not found
 ├── static/
 │   ├── style.css        # UI styles
+│   ├── fonts/           # Self-hosted fonts
+│   ├── index.js         # Create page
+│   ├── view.js          # View page
+│   ├── common.js        # Shared helpers
+│   ├── theme.js         # Light / dark
 │   ├── i18n.js          # EN / PT translations
 │   └── prism*.js/css    # Syntax highlighting
 └── data/                # Stored pastes (runtime)
@@ -206,8 +214,8 @@ data_go/
 ## 🗺️ Roadmap
 
 - [x] Automatic paste expiration (1, 7 or 15 days) and burn after reading
-- [ ] Light / dark theme toggle
-- [ ] Auto language detection for syntax highlight
+- [x] Light / dark theme toggle
+- [x] Auto language detection for syntax highlight
 - [ ] Optional auth for private pastes
 - [x] EN / PT UI with browser language detection
 

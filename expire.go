@@ -1,6 +1,9 @@
 package main
 
 import (
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io/fs"
@@ -30,6 +33,10 @@ const (
 type pasteMeta struct {
 	ExpiresAt time.Time `json:"expires_at"`
 	Burn      bool      `json:"burn,omitempty"`
+
+	// DeleteHash is the SHA-256 of the token that lets the author delete the
+	// paste early. The token itself is only ever sent to the author.
+	DeleteHash string `json:"delete_hash,omitempty"`
 }
 
 func (m pasteMeta) expired(now time.Time) bool {
@@ -91,6 +98,16 @@ func removePaste(id string) error {
 	_ = os.Remove(langFilePath(id))
 	_ = os.Remove(metaFilePath(id))
 	return nil
+}
+
+func hashToken(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
+}
+
+func (m pasteMeta) canDelete(token string) bool {
+	return m.DeleteHash != "" && token != "" &&
+		subtle.ConstantTimeCompare([]byte(hashToken(token)), []byte(m.DeleteHash)) == 1
 }
 
 // burnPaste returns the content and destroys it. The rename is atomic, so of

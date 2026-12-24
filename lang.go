@@ -8,11 +8,36 @@ import (
 
 const defaultLang = "bash"
 
-var supportedLangs = map[string]bool{
-	"bash":   true,
-	"sql":    true,
-	"python": true,
+type langOption struct {
+	ID, Label, Ext string
 }
+
+// langs lists the available formats. Except for text, html and javascript
+// (built into prism.js), each ID needs a static/prism-<id>.min.js file.
+var langs = []langOption{
+	{"text", "Plain text", "txt"},
+	{"bash", "Bash", "sh"},
+	{"diff", "Diff", "diff"},
+	{"docker", "Dockerfile", "dockerfile"},
+	{"go", "Go", "go"},
+	{"html", "HTML / XML", "html"},
+	{"ini", "INI", "ini"},
+	{"javascript", "JavaScript", "js"},
+	{"json", "JSON", "json"},
+	{"nginx", "Nginx", "conf"},
+	{"php", "PHP", "php"},
+	{"python", "Python", "py"},
+	{"sql", "SQL", "sql"},
+	{"yaml", "YAML", "yaml"},
+}
+
+var supportedLangs = func() map[string]bool {
+	m := make(map[string]bool, len(langs))
+	for _, l := range langs {
+		m[l.ID] = true
+	}
+	return m
+}()
 
 func normalizeLang(lang string) string {
 	lang = strings.ToLower(strings.TrimSpace(lang))
@@ -23,6 +48,18 @@ func normalizeLang(lang string) string {
 		lang = "bash"
 	case "pgsql", "mysql", "mariadb":
 		lang = "sql"
+	case "txt", "plain", "log":
+		lang = "text"
+	case "yml":
+		lang = "yaml"
+	case "js":
+		lang = "javascript"
+	case "xml":
+		lang = "html"
+	case "dockerfile":
+		lang = "docker"
+	case "golang":
+		lang = "go"
 	}
 	if supportedLangs[lang] {
 		return lang
@@ -60,7 +97,6 @@ func resolveLang(queryLang, storedLang, content string) string {
 	return defaultLang
 }
 
-func pasteURL(base, id, lang string) string {
-	lang = normalizeLang(lang)
-	return strings.TrimRight(base, "/") + "/" + id + "?lang=" + lang + "&fullscreen=1"
+func pasteURL(base, id string) string {
+	return strings.TrimRight(base, "/") + "/" + id
 }

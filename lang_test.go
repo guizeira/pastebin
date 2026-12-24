@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"os"
+	"testing"
+)
 
 func TestNormalizeLang(t *testing.T) {
 	cases := map[string]string{
@@ -10,6 +13,8 @@ func TestNormalizeLang(t *testing.T) {
 		"py":      "python",
 		"sql":     "sql",
 		"mysql":   "sql",
+		"yml":     "yaml",
+		"log":     "text",
 		"unknown": "bash",
 		"":        "bash",
 	}
@@ -33,8 +38,20 @@ func TestResolveLang(t *testing.T) {
 }
 
 func TestPasteURL(t *testing.T) {
-	want := "https://paste.gfonseca.online/abc123?lang=python&fullscreen=1"
-	if got := pasteURL("https://paste.gfonseca.online", "abc123", "py"); got != want {
+	want := "https://paste.gfonseca.online/abc123"
+	if got := pasteURL("https://paste.gfonseca.online", "abc123"); got != want {
 		t.Fatalf("got %q want %q", got, want)
+	}
+}
+
+func TestEveryLangHasGrammar(t *testing.T) {
+	builtIn := map[string]bool{"text": true, "html": true, "javascript": true}
+	for _, l := range langs {
+		if builtIn[l.ID] {
+			continue
+		}
+		if _, err := os.Stat("static/prism-" + l.ID + ".min.js"); err != nil {
+			t.Errorf("%s: %v", l.ID, err)
+		}
 	}
 }
