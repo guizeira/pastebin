@@ -88,3 +88,17 @@ func TestInvalidIDIsNotFound(t *testing.T) {
 		}
 	}
 }
+
+func TestSecurityHeadersOnEveryResponse(t *testing.T) {
+	withTempDataDir(t)
+	h := newMux()
+	for _, path := range []string{"/", "/healthz", "/static/style.css", "/naoexiste"} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		for _, name := range []string{"Permissions-Policy", "Content-Security-Policy", "X-Content-Type-Options", "Referrer-Policy"} {
+			if rec.Header().Get(name) == "" {
+				t.Errorf("%s: missing %s (status %d)", path, name, rec.Code)
+			}
+		}
+	}
+}

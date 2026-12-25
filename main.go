@@ -477,6 +477,8 @@ func securityHeaders(next http.Handler) http.Handler {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		h.Set("X-Frame-Options", "SAMEORIGIN")
+		h.Set("Permissions-Policy", "accelerometer=(), browsing-topics=(), camera=(), geolocation=(), "+
+			"gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()")
 		// Inline styles are needed by the terminal color spans.
 		h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "+
 			"font-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'; "+
