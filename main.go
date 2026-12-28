@@ -498,13 +498,15 @@ func newMux() http.Handler {
 	mux.HandleFunc("/paste", limitCreation(newRateLimiter(createPerMinute), pasteHandler))
 	mux.HandleFunc("/healthz", healthHandler)
 	mux.Handle("/static/", staticHandler())
-	return securityHeaders(mux)
+	return securityHeaders(accessLog(mux))
 }
 
 func main() {
 	if err := os.MkdirAll(dataDir, 0o755); err != nil {
 		log.Fatalf("create data dir %s: %v", dataDir, err)
 	}
+
+	initAccessLog()
 
 	removeLeftovers()
 	quota.rescan()

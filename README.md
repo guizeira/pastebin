@@ -113,8 +113,11 @@ Then open <http://localhost:8080>.
 | `LISTEN_ADDR` | `:8080` | Address the server listens on |
 | `RATE_LIMIT_PER_MINUTE` | `10` | Pastes each IP address can create per minute. `0` disables it |
 | `MAX_STORAGE_MB` | `2048` | Disk space for all pastes together. `0` disables it |
+| `ACCESS_LOG` | empty | File path for the access log. Empty disables it |
 
 Over the rate limit, creating a paste returns `429` with `Retry-After`. When storage is full it returns `507`, and existing pastes are kept.
+
+`ACCESS_LOG` appends one `logfmt` line per request, with the client IP, user-agent, action (`home`, `create`, `view`, `head`, `burn`, `delete`), status and duration. Paste IDs, links and tokens are not written. Static assets and health checks are left out. Rotate the file with `logrotate` or your init system, the same as any other log.
 
 The client address is read from `X-Forwarded-For` only when the request comes from a private network or Cloudflare. If you use another CDN, add its ranges to `trustedProxies` in `limits.go`.
 
