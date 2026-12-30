@@ -1,0 +1,48 @@
+# paste.gfonseca.site atrás do Traefik da vps-edge.
+# Volume pastebin_data mantido como external (nome `prod_pastebin_data` do compose antigo)
+# pra preservar o access.log e os pastes.
+name: pastebin
+
+services:
+  pastebin:
+    build:
+      context: /root/git/pastebin
+    image: prod-pastebin
+    container_name: pastebin
+    restart: always
+
+    environment:
+      BASE_URL: "https://paste.${DOMAIN}"
+      ACCESS_LOG: "/app/data/access.log"
+
+    volumes:
+      - pastebin_data:/app/data
+    mem_limit: 128m
+    cpus: 0.50
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=prod_app_network"
+      - "traefik.http.routers.pastebin.rule=Host(`paste.${DOMAIN}`)"
+      - "traefik.http.routers.pastebin.entrypoints=websecure"
+      - "traefik.http.routers.pastebin.tls.certresolver=le"
+      - "traefik.http.services.pastebin.loadbalancer.server.port=8080"
+
+    networks:
+      prod_app_network:
+        ipv4_address: 172.25.0.120
+
+volumes:
+  pastebin_data:
+    name: prod_pastebin_data
+    external: true
+
+networks:
+  prod_app_network:
+    external: true
