@@ -5,9 +5,8 @@ name: pastebin
 
 services:
   pastebin:
-    build:
-      context: /root/git/pastebin
-    image: prod-pastebin
+    image: ghcr.io/guizeira/pastebin:latest
+    pull_policy: always
     container_name: pastebin
     restart: always
 
