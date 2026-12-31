@@ -10,7 +10,7 @@ COPY . .
 RUN go test ./... && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/pastebin .
 
 # ===== RUNTIME STAGE =====
-FROM alpine:3.21
+FROM alpine:3.25
 
 RUN apk add --no-cache ca-certificates wget \
  && addgroup -S app && adduser -S -G app app
