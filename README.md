@@ -8,6 +8,9 @@ Share logs, code or a password with a link that is deleted after 1, 7 or 15 days
 
 [**Open paste.gfonseca.site**](https://paste.gfonseca.site)
 
+[![CI](https://github.com/guizeira/pastebin/actions/workflows/ci.yml/badge.svg)](https://github.com/guizeira/pastebin/actions/workflows/ci.yml)
+[![Security](https://github.com/guizeira/pastebin/actions/workflows/security.yml/badge.svg)](https://github.com/guizeira/pastebin/actions/workflows/security.yml)
+
 <img src="docs/home.png" alt="Home page with the editor, format and expiration options" width="900">
 
 </div>
